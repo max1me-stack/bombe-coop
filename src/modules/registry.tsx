@@ -1,0 +1,21 @@
+import { breakersLogic } from "./breakers/logic";
+import { BreakersBombView } from "./breakers/BombView";
+import { BreakersManualView } from "./breakers/ManualView";
+import { dialLogic } from "./dial/logic";
+import { DialBombView } from "./dial/BombView";
+import { DialManualView } from "./dial/ManualView";
+import { patchLogic } from "./patch/logic";
+import { PatchBombView } from "./patch/BombView";
+import { PatchManualView } from "./patch/ManualView";
+import type { ModuleDefinition } from "./view";
+
+/** Logic + 3D view + manual section of each module. Order = order in the manual. */
+export const MODULES: readonly ModuleDefinition[] = [
+  { logic: dialLogic, BombView: DialBombView, ManualView: DialManualView },
+  { logic: patchLogic, BombView: PatchBombView, ManualView: PatchManualView },
+  { logic: breakersLogic, BombView: BreakersBombView, ManualView: BreakersManualView },
+];
+
+export function getModule(id: string): ModuleDefinition | undefined {
+  return MODULES.find((m) => m.logic.id === id);
+}

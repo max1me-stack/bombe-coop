@@ -19,6 +19,8 @@ export interface BombSceneProps {
   solved: ReadonlySet<number>;
   selected: string | null;
   onSelect(key: string | null): void;
+  moduleStates: readonly unknown[];
+  onModuleAction(index: number, action: unknown): void;
 }
 
 /** Procedural studio environment for PBR reflections (no HDRI download). */
@@ -141,6 +143,8 @@ export function BombScene(props: BombSceneProps) {
         solved={props.solved}
         selected={props.selected}
         onSelectSlot={(s: Slot) => onSelect(slotKey(s))}
+        moduleStates={props.moduleStates}
+        onModuleAction={props.onModuleAction}
       />
       <Bench />
       <CameraRig bomb={props.bomb} selected={props.selected} viewToken={viewToken} />

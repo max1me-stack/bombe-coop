@@ -48,7 +48,9 @@ describe("bomb generation", () => {
       const mods = bomb.slots.flatMap((s) => (s.content.kind === "module" ? [s.content] : []));
       expect(mods.filter((m) => !m.needy)).toHaveLength(d.modules);
       expect(mods.filter((m) => m.needy)).toHaveLength(d.needy);
-      expect(new Set(mods.map((m) => m.index)).size).toBe(mods.length);
+      const regular = mods.filter((m) => !m.needy).map((m) => m.index).sort((a, b) => a - b);
+      expect(regular).toEqual(Array.from({ length: d.modules }, (_, i) => i));
+      expect(bomb.moduleStates).toHaveLength(d.modules);
       const keys = bomb.slots.map((s) => `${s.face}:${s.position}`);
       expect(new Set(keys).size).toBe(keys.length);
     }

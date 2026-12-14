@@ -156,3 +156,16 @@ body {
 }
 .pencil { font-family: "Segoe Print", "Comic Sans MS", cursive; color: #555046; transform: rotate(-1.5deg); margin-left: 24px; }
 .placeholder { color: #7a7060; font-style: italic; }
+
+/* ---------- Manual: module sections ---------- */
+.toc-sub { padding-left: 14px; font-size: 13px; color: var(--muted) !important; }
+.module-section { margin-top: 36px; padding-top: 8px; border-top: 1px dashed rgba(42, 37, 29, 0.4); }
+.module-section h3 { font-size: 19px; display: flex; justify-content: space-between; align-items: baseline; }
+.module-section h4 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; margin: 20px 0 6px; }
+.module-section ol { padding-left: 24px; }
+.module-section li { margin: 4px 0; }
+.stars { letter-spacing: 0.1em; font-size: 16px; }
+.epigraph { font-style: italic; color: #5a5243; }
+.table-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.table-pair table { margin: 0; }
+.boxed { border: 2px solid var(--ink); padding: 10px 14px; font-weight: bold; }

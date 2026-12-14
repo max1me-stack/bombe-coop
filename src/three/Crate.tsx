@@ -3,6 +3,7 @@ import { RoundedBox } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Bomb, Slot } from "../core/types";
+import { getModule } from "../modules/registry";
 import { CRATE, SLOT_SIZE, slotPlacement } from "./layout";
 import { drawTimer, makePaintTextures, makePlateTexture, makeStencilTexture, makeTimerCanvas, STENCIL_FONT } from "./textures";
 
@@ -16,6 +17,8 @@ interface CrateProps {
   solved: ReadonlySet<number>;
   selected: string | null;
   onSelectSlot(slot: Slot): void;
+  moduleStates: readonly unknown[];
+  onModuleAction(index: number, action: unknown): void;
 }
 
 const steel = { color: "#3b3d3e", metalness: 0.85, roughness: 0.42 } as const;
@@ -87,56 +90,67 @@ function TimerScreen({ timeText, strikes, maxStrikes }: { timeText: string; stri
 function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
   const { pos, normal } = slotPlacement(slot.face, slot.position);
   const c = slot.content;
-  const solved = c.kind === "module" && props.solved.has(c.index);
+  const regular = c.kind === "module" && !c.needy;
+  const solved = regular && props.solved.has(c.index);
+  const def = regular ? getModule(c.moduleId) : undefined;
+  const key = slotKey(slot);
+  const active = props.selected === key;
   const label = useMemo(() => {
     if (c.kind === "empty") return makeStencilTexture(["OBTURATEUR"], { width: 512, height: 128, color: "rgba(200,195,180,0.55)" });
-    if (c.kind === "module")
-      return makePlateTexture(
-        c.needy ? [`PARASITE ${c.index + 1}`, "EN VEILLE"] : [`MODULE ${c.index + 1}`, "(étape 2)"],
-        { width: 512, height: 256, bg: "#2c2d2e", fg: "#c9c4b4" },
-      );
+    if (c.kind === "module" && c.needy) return makePlateTexture(["PARASITE", "EN VEILLE"], { width: 512, height: 256, bg: "#2c2d2e", fg: "#c9c4b4" });
     return null;
   }, [c]);
   const status = useMemo(
     () =>
-      c.kind === "module" && !c.needy
+      regular
         ? makePlateTexture([solved ? "✓" : "○"], { width: 128, height: 128, bg: solved ? "#2f6b35" : "#1a1a1a", fg: "#f1eee6", font: STENCIL_FONT })
         : null,
-    [c, solved],
+    [regular, solved],
   );
   const rotY = normal[2] < 0 ? Math.PI : 0;
   const selectable = c.kind !== "empty";
   const s = SLOT_SIZE;
+  const corner = s / 2 - 0.016;
 
+  // Clicks bubble here from every part of the module: zoom in when not zoomed yet.
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
-    if (!selectable || e.delta > 4) return; // ignore drags (rotating the crate)
+    if (!selectable || active || e.delta > 4) return; // ignore drags (rotating the crate)
     e.stopPropagation();
     props.onSelectSlot(slot);
   };
 
   return (
-    <group position={pos} rotation={[0, rotY, 0]}>
-      <mesh
-        position={[0, 0, 0.004]}
-        castShadow
-        receiveShadow
-        onClick={handleClick}
-        onPointerOver={(e) => {
-          if (!selectable) return;
-          e.stopPropagation();
-          document.body.style.cursor = "pointer";
-        }}
-        onPointerOut={() => (document.body.style.cursor = "")}
-      >
+    <group
+      position={pos}
+      rotation={[0, rotY, 0]}
+      onClick={handleClick}
+      onPointerOver={(e) => {
+        if (!selectable || active) return;
+        e.stopPropagation();
+        document.body.style.cursor = "zoom-in";
+      }}
+      onPointerOut={() => (document.body.style.cursor = "")}
+    >
+      <mesh position={[0, 0, 0.004]} castShadow receiveShadow>
         <boxGeometry args={[s, s, 0.012]} />
         <meshStandardMaterial {...(c.kind === "empty" ? darkSteel : steel)} />
       </mesh>
-      {[-1, 1].flatMap((sx) => [-1, 1].map((sy) => <Screw key={`${sx}${sy}`} position={[sx * (s / 2 - 0.016), sy * (s / 2 - 0.016), 0.012]} />))}
+      {[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sy) =>
+          regular && sx === 1 && sy === 1 ? null : <Screw key={`${sx}${sy}`} position={[sx * corner, sy * corner, 0.012]} />,
+        ),
+      )}
       {c.kind === "timer" && <TimerScreen timeText={props.timeText} strikes={props.strikes} maxStrikes={props.maxStrikes} />}
       {label && (
         <Decal texture={label} size={c.kind === "empty" ? [s * 0.8, s * 0.2] : [s * 0.7, s * 0.35]} position={[0, -0.01, 0.0105]} transparent={c.kind === "empty"} />
       )}
-      {status && <Decal texture={status} size={[0.035, 0.035]} position={[s / 2 - 0.04, s / 2 - 0.04, 0.0105]} transparent={false} />}
+      {/* Status lamp in the top-right corner: ○ to do, ✓ solved */}
+      {status && <Decal texture={status} size={[0.022, 0.022]} position={[corner, corner, 0.0105]} transparent={false} />}
+      {def && c.kind === "module" && (
+        <group position={[0, 0, 0.010]}>
+          <def.BombView state={props.moduleStates[c.index]} onAction={(a: unknown) => props.onModuleAction(c.index, a)} active={active && !solved} />
+        </group>
+      )}
     </group>
   );
 }

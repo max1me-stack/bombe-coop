@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { FACTORIES, MATRICULE_VOWELS, MAX_CELLS, MAX_SEALS, YEAR_MAX, YEAR_MIN } from "../core/bomb";
 import { parseCode } from "../core/seed";
+import { moduleRules } from "../core/bomb";
+import { MANUAL_SECTIONS } from "../modules/manualRegistry";
 import type { GameCode } from "../core/types";
 
 function CodeEntry({ onOpen, onBack }: { onOpen(g: GameCode): void; onBack(): void }) {
@@ -54,6 +56,11 @@ function ManualDocument({ game, onClose }: { game: GameCode; onClose(): void }) 
         <p className="toc-title">SOMMAIRE</p>
         <a href="#identification">1. Identification de la caisse</a>
         <a href="#modules">2. Modules</a>
+        {MANUAL_SECTIONS.map(({ logic }, i) => (
+          <a key={logic.id} href={`#module-${logic.id}`} className="toc-sub">
+            2.{i + 1} {logic.name}
+          </a>
+        ))}
         <a href="#parasites">3. Modules parasites</a>
         <hr />
         <p className="toc-meta">
@@ -134,7 +141,19 @@ function ManualDocument({ game, onClose }: { game: GameCode; onClose(): void }) 
 
         <section id="modules">
           <h2>2. Modules</h2>
-          <p className="placeholder">[Les procédures des modules seront insérées ici à l'étape 2.]</p>
+          <p>
+            Chaque module se reconnaît à sa description. Une même caisse peut porter plusieurs exemplaires d'un module : la même procédure
+            s'applique à chacun. Un module neutralisé affiche ✓ dans son coin supérieur droit.
+          </p>
+          {MANUAL_SECTIONS.map(({ logic, ManualView }, i) => (
+            <section key={logic.id} id={`module-${logic.id}`} className="module-section">
+              <h3>
+                2.{i + 1} {logic.name} <span className="stars">{"★".repeat(logic.stars)}</span>
+              </h3>
+              <ManualView rules={moduleRules(game, logic.id)} />
+            </section>
+          ))}
+          <p className="placeholder">[Autres modules : à venir.]</p>
         </section>
 
         <section id="parasites">

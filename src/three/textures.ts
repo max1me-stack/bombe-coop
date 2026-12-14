@@ -22,6 +22,24 @@ function toTexture(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
   return t;
 }
 
+/** Free-form canvas texture. */
+export function makeCanvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const [c, ctx] = canvas(w, h);
+  draw(ctx);
+  return toTexture(c);
+}
+
+/** Fits `text` in `maxWidth` by shrinking the font; returns the font size used. */
+export function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, font: string, weight = "bold"): number {
+  let s = size;
+  ctx.font = `${weight} ${s}px ${font}`;
+  while (ctx.measureText(text).width > maxWidth && s > 6) {
+    s -= 1;
+    ctx.font = `${weight} ${s}px ${font}`;
+  }
+  return s;
+}
+
 export const STENCIL_FONT = `"Stencil", "Impact", "Arial Black", sans-serif`;
 export const MONO_FONT = `"Courier New", Courier, monospace`;
 

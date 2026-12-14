@@ -44,7 +44,7 @@ export interface GameCode {
 export type SlotContent =
   | { kind: "timer" }
   | { kind: "empty" }
-  /** Placeholder until real modules exist; `moduleId` will index the registry. */
+  /** `index`: 0..n-1 among regular modules (or among needy ones), in slot order. */
   | { kind: "module"; moduleId: string; index: number; needy: boolean };
 
 export type Face = "front" | "back";
@@ -60,4 +60,6 @@ export interface Bomb {
   game: GameCode;
   info: BombInfo;
   slots: Slot[];
+  /** Initial state of each regular module, by index. */
+  moduleStates: unknown[];
 }

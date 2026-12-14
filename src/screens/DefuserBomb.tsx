@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { moduleRules } from "../core/bomb";
 import { createGame, formatTime, solveModule, strike, tick, type GameState } from "../core/game";
+import type { ModuleResult } from "../core/module";
 import type { Bomb } from "../core/types";
+import { getLogic } from "../modules/logicRegistry";
 import { BombScene } from "../three/BombScene";
 
 const END_DELAY_MS = 1200;
@@ -10,6 +13,46 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
   const [selected, setSelected] = useState<string | null>(null);
   const [flash, setFlash] = useState(0);
   const prevStrikes = useRef(0);
+
+  // Module states: a ref is the source of truth (actions apply synchronously), `version` re-renders.
+  const states = useRef<unknown[]>([...bomb.moduleStates]);
+  const [, setVersion] = useState(0);
+  const gameRef = useRef(game);
+  gameRef.current = game;
+
+  /** Module id of each regular module index. */
+  const moduleIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const s of bomb.slots) if (s.content.kind === "module" && !s.content.needy) ids[s.content.index] = s.content.moduleId;
+    return ids;
+  }, [bomb]);
+  const rules = useMemo(() => {
+    const cache = new Map<string, unknown>();
+    for (const id of new Set(moduleIds)) cache.set(id, moduleRules(bomb.game, id));
+    return cache;
+  }, [bomb, moduleIds]);
+
+  const dispatch = useCallback(
+    (index: number, actions: unknown[]) => {
+      const id = moduleIds[index];
+      if (!id || gameRef.current.status !== "running" || gameRef.current.solved.has(index)) return;
+      const logic = getLogic(id);
+      const ctx = { info: bomb.info, rules: rules.get(id) };
+      let state = states.current[index];
+      const results: ModuleResult[] = [];
+      for (const a of actions) {
+        const r = logic.apply(state, a, ctx);
+        state = r.state;
+        results.push(r.result);
+        if (r.result === "solved") break;
+      }
+      states.current[index] = state;
+      setVersion((v) => v + 1);
+      setGame((g) => results.reduce((acc, r) => (r === "strike" ? strike(acc, index) : r === "solved" ? solveModule(acc, index) : acc), g));
+    },
+    [bomb, moduleIds, rules],
+  );
+  const onModuleAction = useCallback((index: number, action: unknown) => dispatch(index, [action]), [dispatch]);
 
   // Wall-clock loop: the core decides how fast the bomb timer runs.
   useEffect(() => {
@@ -25,7 +68,7 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Red flash on each strike.
+  // Hatched red flash on each strike.
   useEffect(() => {
     if (game.strikes > prevStrikes.current) setFlash((n) => n + 1);
     prevStrikes.current = game.strikes;
@@ -40,6 +83,14 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
   const nextUnsolved = Array.from({ length: game.modulesTotal }, (_, i) => i).find((i) => !game.solved.has(i));
   const timeText = formatTime(game.timeLeftMs);
 
+  const devSolve = () => {
+    if (nextUnsolved === undefined) return;
+    const id = moduleIds[nextUnsolved];
+    if (!id) return;
+    const logic = getLogic(id);
+    dispatch(nextUnsolved, logic.solution(states.current[nextUnsolved], { info: bomb.info, rules: rules.get(id) }));
+  };
+
   return (
     <div className="bomb-screen">
       <BombScene
@@ -50,6 +101,8 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
         solved={game.solved}
         selected={selected}
         onSelect={setSelected}
+        moduleStates={states.current}
+        onModuleAction={onModuleAction}
       />
       {flash > 0 && <div key={flash} className="strike-flash" aria-hidden />}
       {game.status !== "running" && (
@@ -57,9 +110,11 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
       )}
       <header className="hud">
         <span className="hud-code">
-          Partie <strong>{bomb.game.code}</strong> · {bomb.game.difficulty.label}
+          Partie <strong>{bomb.game.code}</strong> · {bomb.game.difficulty.label} · {game.solved.size}/{game.modulesTotal} ✓
         </span>
-        <span className="hud-help">Glisser : tourner la caisse · Molette : distance · Clic sur un module : zoomer · Clic dans le vide ou Échap : vue d'ensemble</span>
+        <span className="hud-help">
+          Glisser : tourner la caisse · Molette : distance · Clic sur un module : zoomer, puis agir · Clic dans le vide ou Échap : vue d'ensemble
+        </span>
         <span className="hud-actions">
           {selected && (
             <button className="btn btn-small" onClick={() => setSelected(null)}>
@@ -77,7 +132,7 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
           <button className="btn btn-small" onClick={() => setGame((g) => strike(g, nextUnsolved))}>
             ✕ Simuler une erreur
           </button>
-          <button className="btn btn-small" disabled={nextUnsolved === undefined} onClick={() => nextUnsolved !== undefined && setGame((g) => solveModule(g, nextUnsolved))}>
+          <button className="btn btn-small" disabled={nextUnsolved === undefined} onClick={devSolve}>
             ✓ Résoudre le module {nextUnsolved !== undefined ? nextUnsolved + 1 : "—"}
           </button>
         </aside>
