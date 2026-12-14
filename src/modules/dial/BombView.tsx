@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Rng } from "../../core/rng";
-import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
+import { MONO_FONT, fitText, makeCanvasTexture, makeEmbossedTape, stampText } from "../../three/textures";
 import { RoundedBox } from "@react-three/drei";
 import { RCyl, Screw, Worn } from "../../three/wear";
 import { hoverProps, onPart, type BombViewProps } from "../view";
@@ -239,6 +239,51 @@ function grilleTextures(kind: "ear" | "mouth") {
   return { map, bump };
 }
 
+/** Where the coiled cord enters the panel, in cradle coordinates. */
+const COIL_END: [number, number] = [-0.022, -0.112];
+
+/** Coiled handset cord: a helix wound around a sagging centre line. `lift` = handset raised off its forks. */
+function coilGeometry(lift: number): THREE.TubeGeometry {
+  const a = new THREE.Vector3(0.0, -HANDSET_END - 0.012, 0.012 + 0.012 + lift);
+  const b = new THREE.Vector3(COIL_END[0], COIL_END[1], 0.004);
+  const pts: THREE.Vector3[] = [];
+  const turns = 11;
+  const steps = 360;
+  const dir = new THREE.Vector3().subVectors(b, a).normalize();
+  const u = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 0, 1)).normalize();
+  const v = new THREE.Vector3().crossVectors(dir, u).normalize();
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const c = new THREE.Vector3().lerpVectors(a, b, t);
+    c.z += Math.sin(Math.PI * t) * (0.008 + lift * 0.3); // the coil bellies out
+    // Straight tails at both ends, coils in between.
+    const coilT = Math.min(1, Math.max(0, (t - 0.06) / 0.88));
+    const r = 0.0042 * Math.sin(Math.PI * coilT) ** 0.25;
+    const th = coilT * turns * Math.PI * 2;
+    c.addScaledVector(u, Math.cos(th) * r).addScaledVector(v, Math.sin(th) * r);
+    pts.push(c);
+  }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 900, 0.0011, 6, false);
+}
+
+/** Maker's mark moulded in the grip: same black, only the relief shows it. */
+function markTextures() {
+  const draw = (bump: boolean) =>
+    makeCanvasTexture(256, 64, (ctx) => {
+      ctx.clearRect(0, 0, 256, 64);
+      if (bump) {
+        ctx.fillStyle = "#404040";
+        ctx.fillRect(0, 0, 256, 64);
+      }
+      ctx.font = `bold 34px ${MONO_FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = bump ? "#ffffff" : "rgba(60,60,58,0.55)";
+      ctx.fillText("S-D  TA-64", 128, 34);
+    });
+  return { map: draw(false), bump: draw(true) };
+}
+
 function cardTexture() {
   return makeCanvasTexture(256, 256, (ctx) => {
     ctx.fillStyle = "#ece4cc";
@@ -257,27 +302,17 @@ function cardTexture() {
   });
 }
 
+/** Embossed vinyl tape, stuck on by hand. */
 function labelTexture(text: string) {
-  return makeCanvasTexture(512, 96, (ctx) => {
-    ctx.fillStyle = "#111";
-    ctx.fillRect(0, 0, 512, 96);
-    ctx.fillStyle = "#f2f2f2";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    fitText(ctx, text, 470, 64, MONO_FONT);
-    ctx.fillText(text, 256, 52);
-  });
+  return makeEmbossedTape(text);
 }
 
 function engravedTexture(text: string) {
   return makeCanvasTexture(256, 64, (ctx) => {
     ctx.fillStyle = "#6d6a60";
     ctx.fillRect(0, 0, 256, 64);
-    ctx.fillStyle = "#1a1a1a";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    fitText(ctx, text, 230, 36, MONO_FONT);
-    ctx.fillText(text, 128, 34);
+    const size = fitText(ctx, text, 226, 34, MONO_FONT);
+    stampText(ctx, text, 128, 34, size);
   });
 }
 
@@ -286,6 +321,8 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
   const card = useMemo(cardTexture, []);
   const wheelGeo = useMemo(wheelGeometry, []);
   const handleGeo = useMemo(handleGeometry, []);
+  const coil = useMemo(() => ({ rest: coilGeometry(0), lifted: coilGeometry(0.045) }), []);
+  const mark = useMemo(markTextures, []);
   const cupGeo = useMemo(cupGeometry, []);
   const grilles = useMemo(() => ({ ear: grilleTextures("ear"), mouth: grilleTextures("mouth") }), []);
   const dialRef = useRef<THREE.Group>(null);
@@ -335,10 +372,15 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
   return (
     <group>
       {/* Dymo label */}
-      <mesh position={[-0.03, 0.105, 0.002]}>
-        <planeGeometry args={[0.15, 0.028]} />
-        <meshStandardMaterial map={label} roughness={0.4} />
-      </mesh>
+      <group position={[-0.03, 0.105, 0]} rotation={[0, 0, 0.012]}>
+        <RoundedBox args={[0.15, 0.026, 0.0012]} radius={0.0005} smoothness={2} position={[0, 0, 0.0006]}>
+          <meshStandardMaterial color="#141516" roughness={0.35} />
+        </RoundedBox>
+        <mesh position={[0, 0, 0.00125]}>
+          <planeGeometry args={[0.148, 0.025]} />
+          <meshStandardMaterial map={label.map} bumpMap={label.bump} bumpScale={0.0012} roughness={0.32} />
+        </mesh>
+      </group>
 
       {/* Rotary dial */}
       <group position={[DIAL_CENTER[0], DIAL_CENTER[1], 0]}>
@@ -406,9 +448,26 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
             </RoundedBox>
           </group>
         ))}
+        {/* Coiled cord from the mouthpiece end down into a grommet in the panel */}
+        <mesh geometry={state.offHook ? coil.lifted : coil.rest}>
+          <Worn kind="cable" color="#151515" seed="coil" repeat={[40, 1]} />
+        </mesh>
+        <mesh position={[COIL_END[0], COIL_END[1], 0.002]} rotation={[Math.PI / 2, 0, 0]}>
+          <RCyl args={[0.0045, 0.0055, 0.004, 0.0014, 24]} />
+          <Worn kind="rubber" color="#1b1b1b" seed="grommet" />
+        </mesh>
         <group ref={handsetRef} position={[0, 0, 0.012]} onClick={onPart(active, () => onAction({ type: "hook" }))} {...hoverProps(active)}>
           <mesh geometry={handleGeo}>
-            <Worn kind="plastic" color="#171717" seed="handset" roughness={0.3} repeat={[4, 1]} />
+            <Worn kind="plastic" color="#171717" seed="handset" roughness={0.24} repeat={[3, 1]} />
+          </mesh>
+          {/* Press-to-talk bar: rubber, set into the grip */}
+          <RoundedBox args={[0.0075, 0.026, 0.004]} radius={0.0016} smoothness={3} position={[0, -0.006, 0.0078]}>
+            <Worn kind="rubber" color="#262626" seed="ptt" />
+          </RoundedBox>
+          {/* Moulded maker's mark on the grip */}
+          <mesh position={[0, 0.022, 0.0081]} rotation={[-0.12, 0, Math.PI / 2]}>
+            <planeGeometry args={[0.024, 0.0065]} />
+            <meshStandardMaterial map={mark.map} bumpMap={mark.bump} bumpScale={0.0008} roughness={0.3} transparent />
           </mesh>
           {(["ear", "mouth"] as const).map((kind) => {
             const k = kind === "ear" ? 1 : -1;

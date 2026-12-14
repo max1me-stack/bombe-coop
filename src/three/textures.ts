@@ -239,3 +239,151 @@ export function makeTimerCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D,
   const [c, ctx] = canvas(512, 384);
   return [c, ctx, toTexture(c)];
 }
+
+/**
+ * Stencilled paint that has lived: chipped letters, specks missing, a few scratches through it.
+ * The paint sits *in* the surface instead of floating on it. Transparent.
+ */
+export function makeWornStencil(text: string, opts: { width?: number; height?: number; color?: string; seed?: string } = {}): THREE.CanvasTexture {
+  const w = opts.width ?? 512;
+  const h = opts.height ?? 96;
+  const [c, ctx] = canvas(w, h);
+  ctx.fillStyle = opts.color ?? "rgba(222,216,196,0.9)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  let size = h * 0.78;
+  ctx.font = `${size}px ${STENCIL_FONT}`;
+  while (ctx.measureText(text).width > w * 0.94 && size > 8) {
+    size -= 1;
+    ctx.font = `${size}px ${STENCIL_FONT}`;
+  }
+  ctx.fillText(text, w / 2, h / 2 + 2);
+  erode(ctx, w, h, new Rng(`stencil:${opts.seed ?? text}`), 1);
+  return toTexture(c);
+}
+
+/** Removes paint: chips, pin-holes and scratches (destination-out). `amount` ≈ 0.5 light … 1.5 heavy. */
+export function erode(ctx: CanvasRenderingContext2D, w: number, h: number, rng: Rng, amount: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
+  const area = (w * h) / 50000;
+  for (let i = 0; i < 260 * area * amount; i++) {
+    ctx.fillStyle = `rgba(0,0,0,${0.3 + rng.next() * 0.7})`;
+    ctx.beginPath();
+    ctx.arc(rng.next() * w, rng.next() * h, 0.4 + rng.next() * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 14 * area * amount; i++) {
+    // Irregular chip.
+    const x = rng.next() * w;
+    const y = rng.next() * h;
+    const r = 1.5 + rng.next() * 4;
+    ctx.fillStyle = "rgba(0,0,0,1)";
+    ctx.beginPath();
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      const rr = r * (0.5 + rng.next() * 0.7);
+      if (k === 0) ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      else ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.lineCap = "round";
+  for (let i = 0; i < 4 * area * amount; i++) {
+    const x = rng.next() * w;
+    const y = rng.next() * h;
+    const a = rng.next() * Math.PI;
+    const len = 10 + rng.next() * w * 0.3;
+    ctx.strokeStyle = `rgba(0,0,0,${0.5 + rng.next() * 0.5})`;
+    ctx.lineWidth = 0.6 + rng.next() * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Dirt settled along the edges of the letters.
+  ctx.save();
+  ctx.globalCompositeOperation = "source-atop";
+  for (let i = 0; i < 30 * area; i++) {
+    const x = rng.next() * w;
+    const y = rng.next() * h;
+    const r = 6 + rng.next() * 20;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(60,50,35,${0.15 + rng.next() * 0.2})`);
+    g.addColorStop(1, "rgba(60,50,35,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.restore();
+}
+
+/**
+ * Letters struck into metal with a punch: dark recess, light catching the lower-right lip.
+ * Draws on the current canvas (no background).
+ */
+export function stampText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, font = MONO_FONT, dark = "rgba(20,18,14,0.9)"): void {
+  ctx.save();
+  ctx.font = `bold ${size}px ${font}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const o = Math.max(1, size * 0.045);
+  ctx.fillStyle = "rgba(255,250,235,0.35)";
+  ctx.fillText(text, x + o, y + o);
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillText(text, x - o * 0.6, y - o * 0.6);
+  ctx.fillStyle = dark;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+/**
+ * Embossing-tape label: black vinyl tape, letters pushed up and whitened by the press.
+ * Returns colour and bump maps.
+ */
+export function makeEmbossedTape(text: string, w = 512, h = 96): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
+  const rng = new Rng(`tape:${text}`);
+  const draw = (bump: boolean) => {
+    const [c, ctx] = canvas(w, h);
+    ctx.fillStyle = bump ? "#404040" : "#141516";
+    ctx.fillRect(0, 0, w, h);
+    if (!bump) {
+      // Vinyl sheen and grime.
+      for (let i = 0; i < 1800; i++) {
+        ctx.fillStyle = `rgba(255,255,255,${rng.next() * 0.04})`;
+        ctx.fillRect(rng.next() * w, rng.next() * h, 1, 1);
+      }
+    }
+    // Raised rims along the tape edges.
+    ctx.fillStyle = bump ? "#707070" : "rgba(255,255,255,0.06)";
+    ctx.fillRect(0, 0, w, 4);
+    ctx.fillRect(0, h - 4, w, 4);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    let size = h * 0.62;
+    ctx.font = `bold ${size}px ${MONO_FONT}`;
+    while (ctx.measureText(text).width > w * 0.9 && size > 8) {
+      size -= 1;
+      ctx.font = `bold ${size}px ${MONO_FONT}`;
+    }
+    if (bump) {
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "#ffffff";
+      ctx.shadowBlur = 3;
+      ctx.fillText(text, w / 2, h / 2 + 2);
+    } else {
+      ctx.fillStyle = "rgba(236,236,230,0.95)";
+      ctx.fillText(text, w / 2, h / 2 + 2);
+      // Stress-whitening is never even.
+      ctx.globalCompositeOperation = "source-atop";
+      for (let i = 0; i < 500; i++) {
+        ctx.fillStyle = `rgba(20,20,20,${rng.next() * 0.35})`;
+        ctx.fillRect(rng.next() * w, rng.next() * h, 1 + rng.next() * 2, 1 + rng.next() * 2);
+      }
+    }
+    const t = toTexture(c, !bump);
+    return t;
+  };
+  return { map: draw(false), bump: draw(true) };
+}

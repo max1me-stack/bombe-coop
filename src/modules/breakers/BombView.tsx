@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
+import { MONO_FONT, fitText, makeCanvasTexture, makeWornStencil, stampText } from "../../three/textures";
 import { RCyl, Screw, slotFaceTexture, Worn } from "../../three/wear";
 import { hoverProps, onPart, type BombViewProps } from "../view";
 import { BREAKER_COUNT, load, METER_MAX, OVERLOAD_AMPS, type BreakersAction, type BreakersState } from "./logic";
@@ -107,22 +107,14 @@ function ratingTexture(amps: number) {
   return makeCanvasTexture(128, 64, (ctx) => {
     ctx.fillStyle = "#a9a494";
     ctx.fillRect(0, 0, 128, 64);
-    ctx.fillStyle = "#151515";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    fitText(ctx, `${amps} A`, 116, 44, MONO_FONT);
-    ctx.fillText(`${amps} A`, 64, 34);
+    const size = fitText(ctx, `${amps} A`, 112, 42, MONO_FONT);
+    stampText(ctx, `${amps} A`, 64, 34, size);
   });
 }
 
+/** Painted stencil legend. */
 function labelTexture(text: string) {
-  return makeCanvasTexture(512, 64, (ctx) => {
-    ctx.fillStyle = "#d8d2bf";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    fitText(ctx, text, 500, 44, MONO_FONT);
-    ctx.fillText(text, 256, 34);
-  });
+  return makeWornStencil(text, { width: 512, height: 64 });
 }
 
 function Breaker({ x, on, rating, onClick, active }: { x: number; on: boolean; rating: number; onClick: ReturnType<typeof onPart>; active: boolean }) {
@@ -272,7 +264,7 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
         </group>
         <mesh position={[0, -0.035, 0.001]}>
           <planeGeometry args={[0.07, 0.01]} />
-          <meshStandardMaterial map={armLabel} transparent />
+          <meshStandardMaterial map={armLabel} transparent roughness={0.85} />
         </mesh>
       </group>
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { RoundedBox } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -6,7 +6,8 @@ import type { Bomb, Slot } from "../core/types";
 import { getModule } from "../modules/registry";
 import { enableShadows, RCyl, Screw, Worn } from "./wear";
 import { CRATE, SLOT_SIZE, slotPlacement } from "./layout";
-import { drawTimer, makeCanvasTexture, makePaintTextures, makePlateTexture, makeStencilTexture, makeTimerCanvas } from "./textures";
+import { makeCanvasTexture, makePaintTextures, makePlateTexture, makeStencilTexture } from "./textures";
+import { Timer } from "./Timer";
 
 export const slotKey = (s: Slot) => `${s.face}:${s.position}`;
 
@@ -116,20 +117,6 @@ function Decal({ texture, size, position, rotation, transparent = true }: {
   );
 }
 
-function TimerScreen({ timeText, strikes, maxStrikes }: { timeText: string; strikes: number; maxStrikes: number }) {
-  const [, ctx, texture] = useMemo(() => makeTimerCanvas(), []);
-  useEffect(() => {
-    drawTimer(ctx, 512, 384, timeText, strikes, maxStrikes);
-    texture.needsUpdate = true;
-  }, [ctx, texture, timeText, strikes, maxStrikes]);
-  return (
-    <mesh position={[0, 0, 0.013]}>
-      <planeGeometry args={[SLOT_SIZE * 0.86, SLOT_SIZE * 0.645]} />
-      <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={0.85} roughness={0.15} metalness={0} />
-    </mesh>
-  );
-}
-
 function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
   const { pos, normal } = slotPlacement(slot.face, slot.position);
   const c = slot.content;
@@ -184,7 +171,7 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
           regular && sx === 1 && sy === 1 ? null : <Screw key={`${sx}${sy}`} position={[sx * corner, sy * corner, 0.012]} />,
         ),
       )}
-      {c.kind === "timer" && <TimerScreen timeText={props.timeText} strikes={props.strikes} maxStrikes={props.maxStrikes} />}
+      {c.kind === "timer" && <Timer timeText={props.timeText} strikes={props.strikes} maxStrikes={props.maxStrikes} />}
       {label && (
         <Decal texture={label} size={c.kind === "empty" ? [s * 0.8, s * 0.2] : [s * 0.7, s * 0.35]} position={[0, -0.01, 0.0105]} transparent={c.kind === "empty"} />
       )}

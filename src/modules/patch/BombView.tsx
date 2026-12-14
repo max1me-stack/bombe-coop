@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
+import { fitText, makeCanvasTexture, makeWornStencil, MONO_FONT, stampText } from "../../three/textures";
 import { Rng } from "../../core/rng";
 import { RCyl, Screw, slotFaceTexture, Worn } from "../../three/wear";
 import { hoverProps, onPart, type BombViewProps } from "../view";
@@ -42,11 +42,31 @@ function plateTexture(name: Station, barred: boolean) {
     g.addColorStop(1, "#8d7234");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 80);
-    ctx.fillStyle = "#2a2111";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    fitText(ctx, name, 236, 44, MONO_FONT);
-    ctx.fillText(name, 128, 42);
+    // Tarnish and finger marks on the brass.
+    const rng = new Rng(`brass:${name}`);
+    for (let i = 0; i < 12; i++) {
+      const x = rng.next() * 256;
+      const y = rng.next() * 80;
+      const r = 10 + rng.next() * 30;
+      const tg = ctx.createRadialGradient(x, y, 0, x, y, r);
+      tg.addColorStop(0, `rgba(70,50,20,${0.1 + rng.next() * 0.2})`);
+      tg.addColorStop(1, "rgba(70,50,20,0)");
+      ctx.fillStyle = tg;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 120; i++) {
+      ctx.fillStyle = `rgba(255,240,200,${rng.next() * 0.12})`;
+      ctx.fillRect(0, rng.next() * 80, 256, 1);
+    }
+    // Letters punched into the plate.
+    const size = fitText(ctx, name, 232, 44, MONO_FONT);
+    stampText(ctx, name, 128, 43, size, MONO_FONT, "rgba(35,25,10,0.92)");
+    // Bevelled edge.
+    ctx.strokeStyle = "rgba(255,235,180,0.35)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, 253, 77);
+    ctx.strokeStyle = "rgba(40,28,10,0.5)";
+    ctx.strokeRect(4, 4, 248, 72);
     if (barred) {
       // Grease-pencil cross.
       ctx.strokeStyle = "rgba(20,20,20,0.85)";
@@ -62,14 +82,9 @@ function plateTexture(name: Station, barred: boolean) {
   });
 }
 
-function textTexture(text: string, w = 512, h = 64, color = "#d8d2bf") {
-  return makeCanvasTexture(w, h, (ctx) => {
-    ctx.fillStyle = color;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    fitText(ctx, text, w - 10, h * 0.7, MONO_FONT);
-    ctx.fillText(text, w / 2, h / 2 + 2);
-  });
+/** Painted stencil legend, worn like the rest of the crate's markings. */
+function textTexture(text: string, w = 512, h = 64) {
+  return makeWornStencil(text, { width: w, height: h });
 }
 
 function ringTexture(n: number) {
@@ -214,7 +229,7 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
         <group key={row}>
           <mesh position={[0, row === "o" ? ROW_Y.o + 0.042 : ROW_Y.d - 0.042, 0.001]}>
             <planeGeometry args={[0.16, 0.02]} />
-            <meshStandardMaterial map={titles[row]} transparent />
+            <meshStandardMaterial map={titles[row]} transparent roughness={0.85} />
           </mesh>
           {JACK_X.map((x, i) => (
             <group key={i}>
@@ -305,7 +320,7 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
         </group>
         <mesh position={[0, -0.023, 0.001]}>
           <planeGeometry args={[0.06, 0.014]} />
-          <meshStandardMaterial map={titles.est} transparent />
+          <meshStandardMaterial map={titles.est} transparent roughness={0.85} />
         </mesh>
       </group>
     </group>
