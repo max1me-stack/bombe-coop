@@ -15,68 +15,104 @@ const HOLE_R = 0.14; // × radius
 const holeAngleDeg = (k: number) => -30 + 30 * k;
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 
-function wheelTexture() {
+/**
+ * Enamelled number plate under the finger wheel: digits show through the holes, 4 mm below the wheel.
+ * Shadows are baked where the wheel overhangs so the holes read as wells, not as stickers.
+ */
+function plateTexture() {
   return makeCanvasTexture(512, 512, (ctx) => {
     const c = 256;
-    const g = ctx.createRadialGradient(c - 60, c - 60, 20, c, c, 256);
-    g.addColorStop(0, "#2b2b2b");
-    g.addColorStop(1, "#0b0b0b");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(c, c, 254, 0, Math.PI * 2);
-    ctx.fill();
-    DIGITS.forEach((digit, k) => {
-      const a = (-holeAngleDeg(k) * Math.PI) / 180; // canvas y points down
-      const x = c + Math.cos(a) * 256 * HOLE_RING;
-      const y = c + Math.sin(a) * 256 * HOLE_RING;
-      ctx.fillStyle = "#e8e0c8";
-      ctx.beginPath();
-      ctx.arc(x, y, 256 * HOLE_R, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#000";
-      ctx.lineWidth = 6;
-      ctx.stroke();
-      ctx.fillStyle = "#111";
-      ctx.font = `bold 46px ${MONO_FONT}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(String(digit), x, y + 2);
-    });
-    // Wear: fingers drag clockwise from each hole towards the stop and polish the black paint.
-    const rng = new Rng("dial-wear");
-    ctx.lineCap = "round";
-    for (let k = 0; k < 10; k++) {
-      const a0 = (-holeAngleDeg(k) * Math.PI) / 180;
-      for (let s = 0; s < 3; s++) {
-        ctx.strokeStyle = `rgba(150,150,150,${0.05 + rng.next() * 0.06})`;
-        ctx.lineWidth = 10 + rng.next() * 18;
-        ctx.beginPath();
-        ctx.arc(c, c, 256 * HOLE_RING + (rng.next() - 0.5) * 30, a0 + 0.15, a0 + 0.5 + rng.next() * 0.6);
-        ctx.stroke();
-      }
-    }
-    for (let i = 0; i < 90; i++) {
+    const R = 256;
+    ctx.fillStyle = "#e6dcc0";
+    ctx.fillRect(0, 0, 512, 512);
+    const rng = new Rng("dial-plate");
+    // Aged enamel: yellowed patches and fine crazing.
+    for (let i = 0; i < 40; i++) {
       const x = rng.next() * 512;
       const y = rng.next() * 512;
-      const ang = rng.next() * Math.PI * 2;
-      const len = 6 + rng.next() * 40;
-      ctx.strokeStyle = `rgba(200,200,200,${0.06 + rng.next() * 0.12})`;
-      ctx.lineWidth = 0.6 + rng.next();
+      const r = 10 + rng.next() * 50;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(170,140,80,${0.05 + rng.next() * 0.08})`);
+      g.addColorStop(1, "rgba(170,140,80,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.strokeStyle = "rgba(90,70,40,0.18)";
+    ctx.lineWidth = 0.8;
+    for (let i = 0; i < 60; i++) {
+      let x = rng.next() * 512;
+      let y = rng.next() * 512;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      for (let j = 0; j < 4; j++) {
+        x += (rng.next() - 0.5) * 30;
+        y += (rng.next() - 0.5) * 30;
+        ctx.lineTo(x, y);
+      }
       ctx.stroke();
     }
-    // Centre card
-    ctx.fillStyle = "#e8e0c8";
-    ctx.beginPath();
-    ctx.arc(c, c, 256 * 0.36, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#333";
+    DIGITS.forEach((digit, k) => {
+      const a = (-holeAngleDeg(k) * Math.PI) / 180; // canvas y points down
+      const x = c + Math.cos(a) * R * HOLE_RING;
+      const y = c + Math.sin(a) * R * HOLE_RING;
+      // Printed digit, slightly soft (letterpress on enamel).
+      ctx.fillStyle = "#151310";
+      ctx.font = `bold 50px ${MONO_FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 1.5;
+      ctx.fillText(String(digit), x, y + 3);
+      ctx.shadowBlur = 0;
+      // Contact shadow inside the well: darker under the top-right wall (the lamp comes from the top right).
+      const hr = R * HOLE_R;
+      const g = ctx.createRadialGradient(x - hr * 0.25, y + hr * 0.25, hr * 0.45, x, y, hr * 1.05);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(0.75, "rgba(0,0,0,0.22)");
+      g.addColorStop(1, "rgba(0,0,0,0.6)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, hr * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  });
+}
+
+/** Finger wheel: a real plate with ten drilled holes and rounded edges. */
+function wheelGeometry(): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, DIAL_R * 0.97, 0, Math.PI * 2, false);
+  DIGITS.forEach((_, k) => {
+    const a = (holeAngleDeg(k) * Math.PI) / 180;
+    const hole = new THREE.Path();
+    hole.absarc(Math.cos(a) * DIAL_R * HOLE_RING, Math.sin(a) * DIAL_R * HOLE_RING, DIAL_R * HOLE_R, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+  });
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: 0.0024,
+    bevelEnabled: true,
+    bevelThickness: 0.0008,
+    bevelSize: 0.0008,
+    bevelSegments: 4,
+    curveSegments: 40,
+  });
+}
+
+function cardTexture() {
+  return makeCanvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = "#ece4cc";
+    ctx.fillRect(0, 0, 256, 256);
+    const rng = new Rng("dial-card");
+    for (let i = 0; i < 1500; i++) {
+      ctx.fillStyle = `rgba(120,100,60,${rng.next() * 0.12})`;
+      ctx.fillRect(rng.next() * 256, rng.next() * 256, 1, 1);
+    }
+    ctx.fillStyle = "#2a2722";
     ctx.font = `bold 30px ${MONO_FONT}`;
     ctx.textAlign = "center";
-    ctx.fillText("CENTRAL", c, c - 14);
-    ctx.fillText("SECTION D", c, c + 22);
+    ctx.textBaseline = "middle";
+    ctx.fillText("CENTRAL", 128, 108);
+    ctx.fillText("SECTION D", 128, 146);
   });
 }
 
@@ -105,10 +141,13 @@ function engravedTexture(text: string) {
 }
 
 export function DialBombView({ state, onAction, active }: BombViewProps<DialState, DialAction>) {
-  const wheel = useMemo(wheelTexture, []);
+  const plate = useMemo(plateTexture, []);
+  const card = useMemo(cardTexture, []);
+  const wheelGeo = useMemo(wheelGeometry, []);
+  const dialRef = useRef<THREE.Group>(null);
   const label = useMemo(() => labelTexture(`${state.codeName} ${state.callDigit}`), [state.codeName, state.callDigit]);
   const offHookTex = useMemo(() => engravedTexture("▲ DÉCROCHÉ"), []);
-  const wheelRef = useRef<THREE.Mesh>(null);
+  const wheelRef = useRef<THREE.Group>(null);
   const handsetRef = useRef<THREE.Group>(null);
   /** Animation: target angle (rad, clockwise) then return. */
   const anim = useRef<{ target: number; phase: "out" | "back" | "idle"; angle: number }>({ target: 0, phase: "idle", angle: 0 });
@@ -132,10 +171,11 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
   });
 
   const onWheel = onPart(active, (e) => {
-    if (anim.current.phase !== "idle" || !e.uv) return;
-    // uv → disc coordinates, undo the current rotation (idle = 0).
-    const x = (e.uv.x - 0.5) * 2;
-    const y = (e.uv.y - 0.5) * 2;
+    if (anim.current.phase !== "idle" || !dialRef.current) return;
+    // Hit point in the (fixed) dial frame, in radii: the wheel is at rest when idle.
+    const local = dialRef.current.worldToLocal(e.point.clone());
+    const x = local.x / DIAL_R;
+    const y = local.y / DIAL_R;
     const r = Math.hypot(x, y);
     if (Math.abs(r - HOLE_RING) > HOLE_R * 1.3) return;
     const ang = (Math.atan2(y, x) * 180) / Math.PI;
@@ -162,13 +202,30 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
           <RCyl args={[DIAL_R * 1.05, DIAL_R * 1.07, 0.008, 0.0025, 64]} />
           <Worn kind="plastic" color="#d9d3bf" seed="bezel" />
         </mesh>
-        <mesh ref={wheelRef} position={[0, 0, 0.0085]} onClick={onWheel} {...hoverProps(active)}>
-          <circleGeometry args={[DIAL_R, 64]} />
-          <meshStandardMaterial map={wheel} roughness={0.25} metalness={0.1} />
-        </mesh>
+        <group ref={dialRef} onClick={onWheel} {...hoverProps(active)}>
+          {/* Number plate, seen through the holes */}
+          <mesh position={[0, 0, 0.0082]}>
+            <circleGeometry args={[DIAL_R, 64]} />
+            <meshStandardMaterial map={plate} roughness={0.45} />
+          </mesh>
+          <group ref={wheelRef} position={[0, 0, 0.0096]}>
+            <mesh geometry={wheelGeo}>
+              <Worn kind="plastic" color="#141414" seed="wheel" roughness={0.28} repeat={[10, 10]} />
+            </mesh>
+          </group>
+          {/* Fixed centre card under a chrome ring */}
+          <mesh position={[0, 0, 0.0134]}>
+            <circleGeometry args={[DIAL_R * 0.34, 48]} />
+            <meshStandardMaterial map={card} roughness={0.6} />
+          </mesh>
+          <mesh position={[0, 0, 0.0134]}>
+            <torusGeometry args={[DIAL_R * 0.35, 0.0016, 10, 64]} />
+            <Worn kind="brushed" color="#cfcbc2" seed="cardring" />
+          </mesh>
+        </group>
         {/* Finger stop at -60° */}
         <mesh
-          position={[Math.cos((-60 * Math.PI) / 180) * DIAL_R * 0.98, Math.sin((-60 * Math.PI) / 180) * DIAL_R * 0.98, 0.014]}
+          position={[Math.cos((-60 * Math.PI) / 180) * DIAL_R * 0.98, Math.sin((-60 * Math.PI) / 180) * DIAL_R * 0.98, 0.0155]}
           rotation={[0, 0, (-60 * Math.PI) / 180]}
         >
           <boxGeometry args={[0.022, 0.005, 0.008]} />

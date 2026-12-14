@@ -9,7 +9,7 @@ import { Rng } from "../core/rng";
  * Visual noise only: its Rng never touches game logic.
  */
 
-export type WearKind = "metal" | "brushed" | "plastic" | "rubber";
+export type WearKind = "metal" | "brushed" | "plastic" | "rubber" | "cable";
 
 interface WearMaps {
   map: THREE.CanvasTexture;
@@ -183,6 +183,61 @@ function build(kind: WearKind): WearMaps {
       }, false);
       return { map, roughnessMap, bumpMap };
     }
+    case "cable": {
+      // Tube UVs: x runs along the cord, y around it.
+      const s = r();
+      const map = layer((ctx) => {
+        ctx.fillStyle = grey(0.9);
+        ctx.fillRect(0, 0, SIZE, SIZE);
+        // Moulding seam and uneven pigment around the cord.
+        for (let i = 0; i < 40; i++) {
+          ctx.fillStyle = grey(0.72 + s.next() * 0.28, 0.25);
+          ctx.fillRect(0, s.next() * SIZE, SIZE, 2 + s.next() * 10);
+        }
+        ctx.fillStyle = grey(0.65, 0.5);
+        ctx.fillRect(0, SIZE * 0.5, SIZE, 3);
+        blotches(ctx, s.derive("dust"), 30, 4, 22, () => 0.6 + s.next() * 0.3, 0.3); // grime, handling marks
+        grain(ctx, s.derive("g"), 5000, 0.6);
+        // Scuffs along the length where the cord rubbed the panel.
+        ctx.lineCap = "round";
+        for (let i = 0; i < 25; i++) {
+          const x = s.next() * SIZE;
+          const y = s.next() * SIZE;
+          ctx.strokeStyle = grey(1, 0.12 + s.next() * 0.15);
+          ctx.lineWidth = 1 + s.next() * 2;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + 10 + s.next() * 40, y + (s.next() - 0.5) * 4);
+          ctx.stroke();
+        }
+      }, true);
+      const roughnessMap = layer((ctx) => {
+        ctx.fillStyle = grey(0.55);
+        ctx.fillRect(0, 0, SIZE, SIZE);
+        // Satin bands: the light catches the cord unevenly.
+        for (let i = 0; i < 30; i++) {
+          ctx.fillStyle = grey(0.3 + s.next() * 0.5, 0.35);
+          ctx.fillRect(0, s.next() * SIZE, SIZE, 4 + s.next() * 16);
+        }
+        blotches(ctx, s.derive("rd"), 25, 5, 25, () => 0.85, 0.35); // dull dusty patches
+      }, false);
+      const bumpMap = layer((ctx) => {
+        ctx.fillStyle = grey(0.5);
+        ctx.fillRect(0, 0, SIZE, SIZE);
+        grain(ctx, s.derive("bg"), 7000, 0.8);
+        // Fine flex creases across the cord.
+        for (let i = 0; i < 34; i++) {
+          const x = s.next() * SIZE;
+          ctx.strokeStyle = grey(0.32, 0.4 + s.next() * 0.4);
+          ctx.lineWidth = 0.6 + s.next() * 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.bezierCurveTo(x + (s.next() - 0.5) * 8, SIZE * 0.35, x + (s.next() - 0.5) * 8, SIZE * 0.65, x, SIZE);
+          ctx.stroke();
+        }
+      }, false);
+      return { map, roughnessMap, bumpMap };
+    }
   }
 }
 
@@ -208,6 +263,7 @@ const DEFAULTS: Record<WearKind, { metalness: number; roughness: number; bump: n
   brushed: { metalness: 0.92, roughness: 0.4, bump: 0.0005 },
   plastic: { metalness: 0.02, roughness: 0.55, bump: 0.0004 },
   rubber: { metalness: 0, roughness: 0.9, bump: 0.0007 },
+  cable: { metalness: 0, roughness: 0.55, bump: 0.0005 },
 };
 
 export interface WornProps {
@@ -290,4 +346,67 @@ export function RCyl({ args }: { args: [number, number, number, number, number?]
     geoCache.set(key, g);
   }
   return <primitive object={g} attach="geometry" />;
+}
+
+/**
+ * Every mesh under `root` casts and receives shadows, except flat decals (planes, discs), which would only
+ * produce shadow acne. Small parts then ground themselves on their panels instead of floating.
+ */
+export function enableShadows(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    if (!(o as THREE.Mesh).isMesh) return;
+    const m = o as THREE.Mesh;
+    const flat = m.geometry.type === "PlaneGeometry" || m.geometry.type === "CircleGeometry";
+    m.castShadow = !flat;
+    m.receiveShadow = true;
+  });
+}
+
+/**
+ * Face texture with a recessed slot: dark opening, inner walls lit from above, soft occlusion around it.
+ * Sizes in pixels; the slot is centred.
+ */
+export function slotFaceTexture(w: number, h: number, slotW: number, slotH: number, bg: string, decorate?: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("2D canvas unavailable");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+  const rng = new Rng(`slot:${w}x${h}:${slotW}x${slotH}:${bg}`);
+  grain(ctx, rng, Math.round((w * h) / 45), 0.18);
+  const x0 = (w - slotW) / 2;
+  const y0 = (h - slotH) / 2;
+  // Occlusion halo around the opening.
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.75)";
+  ctx.shadowBlur = Math.max(6, slotW * 0.35);
+  ctx.fillStyle = "#050505";
+  ctx.fillRect(x0, y0, slotW, slotH);
+  ctx.restore();
+  // Depth: the upper wall is in shadow, the lower wall catches the lamp.
+  const g = ctx.createLinearGradient(0, y0, 0, y0 + slotH);
+  g.addColorStop(0, "#000");
+  g.addColorStop(0.25, "#0b0b0b");
+  g.addColorStop(0.85, "#141414");
+  g.addColorStop(1, "#3a3a3a");
+  ctx.fillStyle = g;
+  ctx.fillRect(x0, y0, slotW, slotH);
+  const gs = ctx.createLinearGradient(x0, 0, x0 + slotW, 0);
+  gs.addColorStop(0, "rgba(0,0,0,0.6)");
+  gs.addColorStop(0.2, "rgba(0,0,0,0)");
+  gs.addColorStop(0.8, "rgba(0,0,0,0)");
+  gs.addColorStop(1, "rgba(0,0,0,0.6)");
+  ctx.fillStyle = gs;
+  ctx.fillRect(x0, y0, slotW, slotH);
+  // Worn rim: paint rubbed off by the lever.
+  ctx.strokeStyle = "rgba(170,170,160,0.35)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x0 - 1, y0 - 1, slotW + 2, slotH + 2);
+  decorate?.(ctx);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
 }

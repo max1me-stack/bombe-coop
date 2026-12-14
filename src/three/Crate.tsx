@@ -1,11 +1,11 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { RoundedBox } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Bomb, Slot } from "../core/types";
 import { getModule } from "../modules/registry";
 import { Rng } from "../core/rng";
-import { RCyl, Worn } from "./wear";
+import { enableShadows, RCyl, Worn } from "./wear";
 import { CRATE, SLOT_SIZE, slotPlacement } from "./layout";
 import { drawTimer, makePaintTextures, makePlateTexture, makeStencilTexture, makeTimerCanvas, STENCIL_FONT } from "./textures";
 
@@ -286,8 +286,13 @@ function TopMarkings({ bomb }: { bomb: Bomb }) {
 export function Crate(props: CrateProps) {
   const paint = useMemo(() => makePaintTextures(), []);
   const { bomb } = props;
+  const root = useRef<THREE.Group>(null);
+  // After every render (cords re-plugged, levers moved…), new meshes also cast and receive shadows.
+  useLayoutEffect(() => {
+    if (root.current) enableShadows(root.current);
+  });
   return (
-    <group>
+    <group ref={root}>
       <RoundedBox args={[CRATE.w, CRATE.h, CRATE.d]} radius={0.018} smoothness={4} castShadow receiveShadow>
         <meshStandardMaterial map={paint.map} roughnessMap={paint.roughnessMap} metalness={0.55} roughness={1} />
       </RoundedBox>

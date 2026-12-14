@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
-import { RCyl, Worn } from "../../three/wear";
+import { RCyl, slotFaceTexture, Worn } from "../../three/wear";
 import { hoverProps, onPart, type BombViewProps } from "../view";
 import { BREAKER_COUNT, load, METER_MAX, OVERLOAD_AMPS, type BreakersAction, type BreakersState } from "./logic";
 
@@ -64,15 +64,13 @@ function meterTexture() {
 }
 
 function breakerFaceTexture() {
-  return makeCanvasTexture(128, 256, (ctx) => {
-    ctx.fillStyle = "#1d1f20";
-    ctx.fillRect(0, 0, 128, 256);
+  return slotFaceTexture(128, 256, 50, 116, "#1f2122", (ctx) => {
     ctx.fillStyle = "#e6e1d2";
-    ctx.font = `bold 44px ${MONO_FONT}`;
+    ctx.font = `bold 40px ${MONO_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("I", 64, 30);
-    ctx.fillText("O", 64, 228);
+    ctx.fillText("I", 64, 32);
+    ctx.fillText("O", 64, 226);
   });
 }
 
@@ -118,9 +116,14 @@ function Breaker({ x, on, rating, onClick, active }: { x: number; on: boolean; r
         <planeGeometry args={[0.032, 0.062]} />
         <meshStandardMaterial map={face} roughness={0.5} />
       </mesh>
-      <group ref={lever} position={[0, 0, 0.014]} onClick={onClick} {...hoverProps(active)}>
-        <mesh position={[0, 0, 0.012]} rotation={[Math.PI / 2, 0, 0]}>
-          <RCyl args={[0.0065, 0.0055, 0.024, 0.0022, 20]} />
+      {/* The lever pivots on an axle inside the slot: only its upper part comes out of the case. */}
+      <group ref={lever} position={[0, 0, 0.009]} onClick={onClick} {...hoverProps(active)}>
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.0035, 0.0035, 0.012, 16]} />
+          <meshStandardMaterial color="#111" roughness={0.7} />
+        </mesh>
+        <mesh position={[0, 0, 0.0135]} rotation={[Math.PI / 2, 0, 0]}>
+          <RCyl args={[0.0058, 0.0048, 0.027, 0.0022, 20]} />
           <Worn kind="plastic" color="#d9d4c6" seed={`lev${x}`} />
         </mesh>
       </group>
@@ -135,6 +138,7 @@ function Breaker({ x, on, rating, onClick, active }: { x: number; on: boolean; r
 export function BreakersBombView({ state, onAction, active }: BombViewProps<BreakersState, BreakersAction>) {
   const meter = useMemo(meterTexture, []);
   const armLabel = useMemo(() => labelTexture("ARMER LE SECTEUR"), []);
+  const armFace = useMemo(() => slotFaceTexture(160, 200, 34, 150, "#2a2c2e"), []);
   const needle = useRef<THREE.Group>(null);
   const arm = useRef<THREE.Group>(null);
   const armT = useRef(0);
@@ -145,7 +149,11 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
       needle.current.rotation.z += (target - needle.current.rotation.z) * Math.min(1, dt * 6);
     }
     armT.current = Math.max(0, armT.current - dt);
-    if (arm.current) arm.current.rotation.z = armT.current > 0 ? -1.1 : 0;
+    // At rest the lever points up; arming pulls it down for a moment.
+    if (arm.current) {
+      const target = armT.current > 0 ? 0.75 : -0.6;
+      arm.current.rotation.x += (target - arm.current.rotation.x) * Math.min(1, dt * 20);
+    }
   });
 
   return (
@@ -183,20 +191,28 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
           <boxGeometry args={[0.04, 0.05, 0.01]} />
           <Worn kind="metal" color="#2a2c2e" seed="armbase" roughness={0.5} />
         </mesh>
+        <mesh position={[0, 0, 0.0101]}>
+          <planeGeometry args={[0.04, 0.05]} />
+          <meshStandardMaterial map={armFace} roughness={0.55} metalness={0.4} />
+        </mesh>
         <group
           ref={arm}
-          position={[0, 0.0, 0.012]}
+          position={[0, 0, 0.006]}
           onClick={onPart(active, () => {
             armT.current = 0.45;
             onAction({ type: "arm" });
           })}
           {...hoverProps(active)}
         >
-          <mesh position={[0, 0.018, 0.004]}>
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.003, 0.003, 0.014, 16]} />
+            <meshStandardMaterial color="#111" roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
             <RCyl args={[0.0032, 0.0038, 0.04, 0.001, 16]} />
             <Worn kind="brushed" color="#c3bfb5" seed="armrod" />
           </mesh>
-          <mesh position={[0, 0.04, 0.004]} rotation={[0, 0, Math.PI / 2]}>
+          <mesh position={[0, 0, 0.04]} rotation={[0, 0, Math.PI / 2]}>
             <RCyl args={[0.0068, 0.0075, 0.03, 0.003, 24]} />
             <Worn kind="plastic" color="#1a1a1a" seed="armknob" roughness={0.35} />
           </mesh>

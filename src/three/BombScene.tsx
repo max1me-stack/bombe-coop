@@ -130,8 +130,11 @@ export function BombScene(props: BombSceneProps) {
         intensity={28}
         color="#ffdcae"
         castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0004}
+        shadow-mapSize={[4096, 4096]}
+        shadow-bias={-0.0001}
+        shadow-normalBias={0.0015}
+        shadow-camera-near={1}
+        shadow-camera-far={5}
       />
       {/* Cold fill from behind */}
       <directionalLight position={[-2, 1.2, -2]} intensity={0.6} color="#9fb4c8" />

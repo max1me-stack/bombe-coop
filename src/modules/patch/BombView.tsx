@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
 import { Rng } from "../../core/rng";
-import { RCyl, Worn } from "../../three/wear";
+import { RCyl, slotFaceTexture, Worn } from "../../three/wear";
 import { hoverProps, onPart, type BombViewProps } from "../view";
 import { CORD_COUNT, type PatchAction, type PatchState, type Station } from "./logic";
 
@@ -98,32 +98,15 @@ function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1 }: { fr
     pts.push(b1, b);
     const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
     const segments = 140;
-    const radial = 10;
+    const radial = 14;
     const radius = 0.0028;
     const g = new THREE.TubeGeometry(curve, segments, radius, radial, false);
-    // Kinks and slight flattening: scale each ring of vertices around its centre.
-    const kinks = Array.from({ length: 3 }, () => ({ at: 0.15 + rng.next() * 0.7, w: 0.015 + rng.next() * 0.02, k: 0.18 + rng.next() * 0.12 }));
-    const pos = g.attributes.position as THREE.BufferAttribute;
-    const centre = new THREE.Vector3();
-    const v = new THREE.Vector3();
-    for (let i = 0; i <= segments; i++) {
-      const u = i / segments;
-      curve.getPointAt(u, centre);
-      let s = 1 + Math.sin(u * 41) * 0.025;
-      for (const kk of kinks) s -= kk.k * Math.exp(-(((u - kk.at) / kk.w) ** 2));
-      for (let j = 0; j <= radial; j++) {
-        const idx = i * (radial + 1) + j;
-        v.fromBufferAttribute(pos, idx).sub(centre).multiplyScalar(s).add(centre);
-        pos.setXYZ(idx, v.x, v.y, v.z);
-      }
-    }
-    g.computeVertexNormals();
     return g;
   }, [from, to, hang, seed, exitFrom, exitTo]);
   const len = Math.hypot(to[0] - from[0], to[1] - from[1]) + hang * 2;
   return (
-    <mesh geometry={geo} castShadow>
-      <Worn kind="rubber" color={color} seed={seed} repeat={[1, Math.max(2, Math.round(len * 60))]} />
+    <mesh geometry={geo} castShadow receiveShadow>
+      <Worn kind="cable" color={color} seed={seed} repeat={[Math.max(1, Math.round(len * 18)), 1]} />
     </mesh>
   );
 }
@@ -175,10 +158,14 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
   );
   const titles = useMemo(() => ({ o: textTexture("ORIGINE"), d: textTexture("DESTINATION"), est: textTexture("ÉTABLIR", 256, 64) }), []);
   const lever = useRef<THREE.Group>(null);
+  const estFace = useMemo(() => slotFaceTexture(200, 120, 30, 96, "#2a2c2e"), []);
   const leverDown = useRef(0);
   useFrame((_, dt) => {
     leverDown.current = Math.max(0, leverDown.current - dt);
-    if (lever.current) lever.current.rotation.x = leverDown.current > 0 ? 0.9 : 0;
+    if (lever.current) {
+      const target = leverDown.current > 0 ? 0.8 : -0.45;
+      lever.current.rotation.x += (target - lever.current.rotation.x) * Math.min(1, dt * 20);
+    }
   });
 
   const jackPos = (row: "o" | "d", i: number): V3 => [JACK_X[i] ?? 0, ROW_Y[row], 0.006];
@@ -249,20 +236,28 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
           <boxGeometry args={[0.05, 0.03, 0.008]} />
           <Worn kind="metal" color="#2a2c2e" seed="estbase" roughness={0.5} />
         </mesh>
+        <mesh position={[0, 0, 0.0081]}>
+          <planeGeometry args={[0.05, 0.03]} />
+          <meshStandardMaterial map={estFace} roughness={0.55} metalness={0.4} />
+        </mesh>
         <group
           ref={lever}
-          position={[0, 0.0, 0.008]}
+          position={[0, 0, 0.004]}
           onClick={onPart(active, () => {
             leverDown.current = 0.5;
             onAction({ type: "establish" });
           })}
           {...hoverProps(active)}
         >
-          <mesh position={[0, 0.0, 0.014]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.0028, 0.0028, 0.012, 16]} />
+            <meshStandardMaterial color="#111" roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0, 0.016]} rotation={[Math.PI / 2, 0, 0]}>
             <RCyl args={[0.0034, 0.0042, 0.028, 0.0012, 16]} />
             <Worn kind="brushed" color="#c4c0b6" seed="estrod" />
           </mesh>
-          <mesh position={[0, 0, 0.03]}>
+          <mesh position={[0, 0, 0.032]}>
             <sphereGeometry args={[0.008, 24, 18]} />
             <Worn kind="plastic" color="#1a1a1a" seed="estknob" roughness={0.35} />
           </mesh>
