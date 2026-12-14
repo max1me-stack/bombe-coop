@@ -10,6 +10,11 @@ import { CRATE, slotPlacement } from "./layout";
 const HOME_POSITION: [number, number, number] = [0.75, 0.6, 1.45];
 const HOME_TARGET: [number, number, number] = [0, 0, 0];
 const ZOOM_DISTANCE = 0.5;
+/** Closest the camera may get to the crate centre in overview: outside the crate whatever the angle. */
+const OVERVIEW_MIN_DISTANCE = 0.85;
+/** Closest to a module's face when zoomed in, and how far around it the view may swing (radians). */
+const ZOOM_MIN_DISTANCE = 0.16;
+const ZOOM_MAX_SWING = 0.85;
 
 export interface BombSceneProps {
   bomb: Bomb;
@@ -56,10 +61,20 @@ function CameraRig({ bomb, selected, viewToken }: { bomb: Bomb; selected: string
     if (!c) return;
     const slot = selected ? bomb.slots.find((s) => slotKey(s) === selected) : undefined;
     if (!slot) {
+      // Overview: orbit freely, but never closer than the crate's own size (no flying inside it).
+      c.minDistance = OVERVIEW_MIN_DISTANCE;
+      c.minAzimuthAngle = -Infinity;
+      c.maxAzimuthAngle = Infinity;
       void c.setLookAt(...HOME_POSITION, ...HOME_TARGET, true);
       return;
     }
     const { pos, normal } = slotPlacement(slot.face, slot.position);
+    // Close-up: get near the module, but only from in front of its face.
+    c.normalizeRotations();
+    const facing = normal[2] < 0 ? Math.PI : 0;
+    c.minDistance = ZOOM_MIN_DISTANCE;
+    c.minAzimuthAngle = facing - ZOOM_MAX_SWING;
+    c.maxAzimuthAngle = facing + ZOOM_MAX_SWING;
     // Slightly from above and to the right: reliefs (wells, slots, levers) read better than dead-on.
     const side = 0.07;
     void c.setLookAt(
@@ -77,7 +92,7 @@ function CameraRig({ bomb, selected, viewToken }: { bomb: Bomb; selected: string
     <CameraControls
       ref={controls}
       makeDefault
-      minDistance={0.3}
+      minDistance={OVERVIEW_MIN_DISTANCE}
       maxDistance={2.6}
       minPolarAngle={0.2}
       maxPolarAngle={Math.PI * 0.56}

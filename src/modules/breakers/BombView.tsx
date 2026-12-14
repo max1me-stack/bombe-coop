@@ -1,4 +1,5 @@
 import { useMemo, useRef } from "react";
+import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
@@ -60,7 +61,35 @@ function meterTexture() {
     ctx.font = `bold 64px ${MONO_FONT}`;
     ctx.textAlign = "center";
     ctx.fillText("A", c, c + 150);
+    // Shade cast by the deep bezel onto the dial face.
+    const ao = ctx.createRadialGradient(c - 18, c + 18, 200, c, c, 256);
+    ao.addColorStop(0, "rgba(0,0,0,0)");
+    ao.addColorStop(1, "rgba(0,0,0,0.55)");
+    ctx.fillStyle = ao;
+    ctx.fillRect(0, 0, 512, 512);
   });
+}
+
+/** Meter bezel (lathe, traced outside → in so normals face out): inner wall from the dial face up to a rolled lip, then down to the panel. */
+function bezelGeometry(): THREE.LatheGeometry {
+  const R = METER_R;
+  const v = (r: number, h: number) => new THREE.Vector2(r, h);
+  const g = new THREE.LatheGeometry(
+    [
+      v(R + 0.0085, 0),
+      v(R + 0.0075, 0.002),
+      v(R + 0.0072, 0.011),
+      v(R + 0.0066, 0.0138),
+      v(R + 0.0048, 0.0154),
+      v(R + 0.0028, 0.0156),
+      v(R + 0.0012, 0.0145),
+      v(R + 0.0004, 0.012),
+      v(R - 0.0004, 0.0038),
+    ],
+    96,
+  );
+  g.computeVertexNormals();
+  return g;
 }
 
 function breakerFaceTexture() {
@@ -108,12 +137,12 @@ function Breaker({ x, on, rating, onClick, active }: { x: number; on: boolean; r
   });
   return (
     <group position={[x, BREAKER_Y, 0]}>
-      <mesh position={[0, 0, 0.007]}>
-        <boxGeometry args={[0.032, 0.062, 0.014]} />
+      {/* Moulded case with softened edges */}
+      <RoundedBox args={[0.032, 0.062, 0.014]} radius={0.0022} smoothness={4} position={[0, 0, 0.007]}>
         <Worn kind="plastic" color="#222426" seed={`brk${x}`} />
-      </mesh>
-      <mesh position={[0, 0, 0.0142]}>
-        <planeGeometry args={[0.032, 0.062]} />
+      </RoundedBox>
+      <mesh position={[0, 0, 0.0141]}>
+        <planeGeometry args={[0.0285, 0.0585]} />
         <meshStandardMaterial map={face} roughness={0.5} />
       </mesh>
       {/* The lever pivots on an axle inside the slot: only its upper part comes out of the case. */}
@@ -127,16 +156,27 @@ function Breaker({ x, on, rating, onClick, active }: { x: number; on: boolean; r
           <Worn kind="plastic" color="#d9d4c6" seed={`lev${x}`} />
         </mesh>
       </group>
-      <mesh position={[0, -0.042, 0.0015]}>
-        <planeGeometry args={[0.032, 0.016]} />
-        <meshStandardMaterial map={plate} metalness={0.5} roughness={0.4} />
+      {/* Stamped rating tag, riveted under the breaker */}
+      <RoundedBox args={[0.032, 0.016, 0.0014]} radius={0.0006} smoothness={2} position={[0, -0.042, 0.0007]}>
+        <Worn kind="brushed" color="#a9a494" seed={`tag${x}`} />
+      </RoundedBox>
+      <mesh position={[0, -0.042, 0.00145]}>
+        <planeGeometry args={[0.026, 0.0135]} />
+        <meshStandardMaterial map={plate} metalness={0.5} roughness={0.45} />
       </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.0138, -0.042, 0.0014]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.5, 1]}>
+          <sphereGeometry args={[0.0011, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <Worn kind="metal" color="#8d887c" seed={`tagrivet${x}${s}`} />
+        </mesh>
+      ))}
     </group>
   );
 }
 
 export function BreakersBombView({ state, onAction, active }: BombViewProps<BreakersState, BreakersAction>) {
   const meter = useMemo(meterTexture, []);
+  const bezelGeo = useMemo(bezelGeometry, []);
   const armLabel = useMemo(() => labelTexture("ARMER LE SECTEUR"), []);
   const armFace = useMemo(() => slotFaceTexture(160, 200, 34, 150, "#2a2c2e"), []);
   const needle = useRef<THREE.Group>(null);
@@ -158,38 +198,41 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
 
   return (
     <group>
-      {/* Ammeter */}
+      {/* Ammeter: deep bezel, dial face 4 mm below the lip, domed glass */}
       <group position={[METER_POS[0], METER_POS[1], 0]}>
-        <mesh position={[0, 0, 0.005]} rotation={[Math.PI / 2, 0, 0]}>
-          <RCyl args={[METER_R + 0.0055, METER_R + 0.0065, 0.01, 0.0028, 64]} />
+        <mesh geometry={bezelGeo} rotation={[Math.PI / 2, 0, 0]}>
           <Worn kind="metal" color="#34363a" seed="meter" />
         </mesh>
-        {/* Three screws hold the meter's bezel ring */}
         {[90, 210, 330].map((deg) => (
           <Screw
             key={deg}
-            position={[Math.cos((deg * Math.PI) / 180) * (METER_R + 0.0025), Math.sin((deg * Math.PI) / 180) * (METER_R + 0.0025), 0.0102]}
+            position={[Math.cos((deg * Math.PI) / 180) * (METER_R + 0.0038), Math.sin((deg * Math.PI) / 180) * (METER_R + 0.0038), 0.0153]}
             size={0.004}
           />
         ))}
-        <mesh position={[0, 0, 0.0101]}>
-          <circleGeometry args={[METER_R, 64]} />
+        <mesh position={[0, 0, 0.0042]}>
+          <circleGeometry args={[METER_R + 0.0002, 64]} />
           <meshStandardMaterial map={meter} roughness={0.6} />
         </mesh>
-        <group ref={needle} position={[0, 0, 0.012]} rotation={[0, 0, needleAngle(amps)]}>
-          <mesh position={[0, METER_R * 0.42, 0]}>
-            <boxGeometry args={[0.0016, METER_R * 0.86, 0.001]} />
-            <meshStandardMaterial color="#111" />
+        <group ref={needle} position={[0, 0, 0.0062]} rotation={[0, 0, needleAngle(amps)]}>
+          <mesh position={[0, METER_R * 0.4, 0]}>
+            <boxGeometry args={[0.0013, METER_R * 0.86, 0.0008]} />
+            <meshStandardMaterial color="#111" roughness={0.5} />
+          </mesh>
+          {/* Counterweight tail */}
+          <mesh position={[0, -METER_R * 0.12, 0]}>
+            <boxGeometry args={[0.0035, METER_R * 0.18, 0.0012]} />
+            <meshStandardMaterial color="#151515" roughness={0.5} />
           </mesh>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.004, 0.004, 0.003, 16]} />
-            <meshStandardMaterial color="#111" />
+            <RCyl args={[0.0035, 0.004, 0.003, 0.001, 20]} />
+            <Worn kind="brushed" color="#9a968d" seed="pivot" />
           </mesh>
         </group>
-        {/* Glass */}
-        <mesh position={[0, 0, 0.0135]}>
-          <circleGeometry args={[METER_R, 48]} />
-          <meshPhysicalMaterial transparent opacity={0.12} roughness={0.05} metalness={0} clearcoat={1} />
+        {/* Domed glass */}
+        <mesh position={[0, 0, 0.0125]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.08, 1]}>
+          <sphereGeometry args={[METER_R + 0.001, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshPhysicalMaterial color="#ffffff" transparent opacity={0.1} roughness={0.04} metalness={0} clearcoat={1} clearcoatRoughness={0.03} />
         </mesh>
       </group>
 

@@ -103,8 +103,8 @@ function wheelGeometry(): THREE.ExtrudeGeometry {
     bevelEnabled: true,
     bevelThickness: 0.0008,
     bevelSize: 0.0008,
-    bevelSegments: 4,
-    curveSegments: 40,
+    bevelSegments: 6,
+    curveSegments: 128,
   });
 }
 
@@ -413,11 +413,11 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
           {(["ear", "mouth"] as const).map((kind) => {
             const k = kind === "ear" ? 1 : -1;
             return (
-              <group key={kind} position={[0, k * HANDSET_END, 0.012]} rotation={[Math.PI / 2 - k * 0.32, 0, 0]}>
+              <group key={kind} position={[0, k * HANDSET_END, 0.012]} rotation={[Math.PI / 2 + k * 0.5, 0, 0]}>
                 <mesh geometry={cupGeo}>
                   <Worn kind="plastic" color="#171717" seed={`cup${kind}`} roughness={0.3} />
                 </mesh>
-                {/* Perforated grille at the bottom of the cup */}
+                {/* Perforated grille at the bottom of the cup; ear and mouth cups lean towards each other */}
                 <mesh position={[0, CUP_FLOOR + 0.0002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
                   <circleGeometry args={[CUP_INNER, 40]} />
                   <meshStandardMaterial

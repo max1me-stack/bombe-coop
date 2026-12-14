@@ -14,6 +14,27 @@ const PARK_X = [-0.09, -0.045, 0];
 /** Sheath colours: decorative only, never used by the rules. */
 const CORD_COLORS = ["#1c1c1c", "#d8b21e", "#2c5ea8"];
 
+/** Jack socket (lathe, traced outside → in so normals face out): collar with a rolled edge and a 7 mm bore. */
+function jackGeometry(): THREE.LatheGeometry {
+  const v = (r: number, h: number) => new THREE.Vector2(r, h);
+  const g = new THREE.LatheGeometry(
+    [
+      v(0.0118, 0),
+      v(0.0112, 0.0005),
+      v(0.0112, 0.006),
+      v(0.0108, 0.0072),
+      v(0.0098, 0.0081),
+      v(0.0075, 0.0084),
+      v(0.0062, 0.0079),
+      v(0.0056, 0.0068),
+      v(0.0056, 0.001),
+    ],
+    40,
+  );
+  g.computeVertexNormals();
+  return g;
+}
+
 function plateTexture(name: Station, barred: boolean) {
   return makeCanvasTexture(256, 80, (ctx) => {
     const g = ctx.createLinearGradient(0, 0, 0, 80);
@@ -73,26 +94,35 @@ const exitOf = (p: V3, dir: Exit): V3 => [p[0], p[1] + dir * 0.008, p[2] + 0.015
  * Rubber cord: sags under its own weight, bulges towards the player, wanders a little sideways
  * and keeps a few kinks from being coiled in storage. Shape is seeded so it does not flicker.
  */
-function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1 }: { from: V3; to: V3; color: string; hang: number; seed: string; exitFrom?: Exit; exitTo?: Exit }) {
+/** exitTo 0: free end (the cord disappears over the panel edge into the crate). */
+function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1 }: { from: V3; to: V3; color: string; hang: number; seed: string; exitFrom?: Exit; exitTo?: Exit | 0 }) {
   const geo = useMemo(() => {
     const rng = new Rng(`cable:${seed}:${from.join()}:${to.join()}`);
     const a = new THREE.Vector3(...exitOf(from, exitFrom));
-    const b = new THREE.Vector3(...exitOf(to, exitTo));
+    const b = exitTo === 0 ? new THREE.Vector3(...to) : new THREE.Vector3(...exitOf(to, exitTo));
     const pts: THREE.Vector3[] = [a, a.clone().add(new THREE.Vector3(0, exitFrom * 0.012, 0.004))];
     const a1 = pts[1]!;
-    const b1 = b.clone().add(new THREE.Vector3(0, exitTo * 0.012, 0.004));
-    const n = 5;
+    const b1 = exitTo === 0 ? b.clone().add(new THREE.Vector3(0, 0.012, 0.006)) : b.clone().add(new THREE.Vector3(0, exitTo * 0.012, 0.004));
+    // Each cord has its own temper: how much it sags, bulges out and wanders.
+    const free = exitTo === 0; // a free cord just falls over the edge
+    const sag = free ? 0 : hang * (0.5 + rng.next() * 1.3);
+    const bulge = free ? 0.002 : 0.012 + rng.next() * 0.035;
+    const wander = 0.008 + rng.next() * 0.014;
+    const lean = (rng.next() - 0.5) * 0.6; // where along the cord the belly sits
+    const n = 6;
     const span = Math.min(1, a1.distanceTo(b1) / 0.12);
     const side = new THREE.Vector3().subVectors(b1, a1).cross(new THREE.Vector3(0, 0, 1)).normalize();
     for (let i = 1; i < n; i++) {
       const t = i / n;
       const p = new THREE.Vector3().lerpVectors(a1, b1, t);
-      const bell = Math.sin(Math.PI * t);
-      p.y -= hang * bell;
-      p.z += 0.03 * bell;
-      const w = (rng.next() - 0.5) * 0.007 * bell * span;
+      const tb = Math.min(1, Math.max(0, t + lean * t * (1 - t)));
+      const bell = Math.sin(Math.PI * tb);
+      p.y -= sag * bell;
+      p.z += bulge * bell;
+      const w = (rng.next() - 0.5) * wander * bell * (0.4 + span);
       if (side.lengthSq() > 0) p.addScaledVector(side, w);
-      p.z += (rng.next() - 0.5) * 0.006 * bell * span;
+      else p.x += w;
+      p.z += (rng.next() - 0.5) * 0.008 * bell;
       pts.push(p);
     }
     pts.push(b1, b);
@@ -158,6 +188,7 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
   );
   const titles = useMemo(() => ({ o: textTexture("ORIGINE"), d: textTexture("DESTINATION"), est: textTexture("ÉTABLIR", 256, 64) }), []);
   const lever = useRef<THREE.Group>(null);
+  const jackGeo = useMemo(jackGeometry, []);
   const estFace = useMemo(() => slotFaceTexture(200, 120, 30, 96, "#2a2c2e"), []);
   const leverDown = useRef(0);
   useFrame((_, dt) => {
@@ -170,6 +201,12 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
 
   const jackPos = (row: "o" | "d", i: number): V3 => [JACK_X[i] ?? 0, ROW_Y[row], 0.006];
   const parkPos = (n: number): V3 => [PARK_X[n] ?? 0, PARK_Y, 0.004];
+  // Seeds the cords' shapes from this board's own layout, so two boards never hang alike.
+  const cordSeed = state.origins.join("") + state.dests.join("");
+  const freeEnd = (n: number): V3 => {
+    const r = new Rng(`free:${cordSeed}:${n}`);
+    return [(PARK_X[n] ?? 0) + (r.next() - 0.5) * 0.04, -0.142, -0.008];
+  };
 
   return (
     <group>
@@ -183,13 +220,13 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
             <group key={i}>
               {/* Jack socket */}
               <group position={[x, ROW_Y[row], 0]} onClick={onPart(active, () => onAction({ type: "jack", row, index: i }))} {...hoverProps(active)}>
-                <mesh position={[0, 0, 0.004]} rotation={[Math.PI / 2, 0, 0]}>
-                  <RCyl args={[0.0105, 0.011, 0.008, 0.002, 28]} />
+                {/* Nickel socket: rounded collar and a real bore going into the board */}
+                <mesh geometry={jackGeo} rotation={[Math.PI / 2, 0, 0]}>
                   <Worn kind="brushed" color="#b8b4aa" seed={`jack${row}${i}`} />
                 </mesh>
-                <mesh position={[0, 0, 0.0082]}>
-                  <circleGeometry args={[0.0055, 16]} />
-                  <meshStandardMaterial color="#050505" />
+                <mesh position={[0, 0, 0.0012]}>
+                  <circleGeometry args={[0.0056, 20]} />
+                  <meshStandardMaterial color="#020202" roughness={0.9} />
                 </mesh>
               </group>
               {/* Brass name plate: outside the rows, so cords never hide it */}
@@ -218,14 +255,16 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
             {ends.length === 0 && <Plug position={parkPos(n)} n={n} color={color} raised={held} onClick={take} active={active} />}
             {c.o !== null && <Plug position={jackPos("o", c.o)} n={n} color={color} onClick={unplugAt("o", c.o)} active={active} />}
             {c.d !== null && <Plug position={jackPos("d", c.d)} n={n} color={color} onClick={unplugAt("d", c.d)} active={active} exit={c.o !== null ? 1 : -1} />}
-            {ends.length === 2 && <Cable from={ends[0]!} to={ends[1]!} color={color} hang={0.006} seed={`c${n}`} exitTo={1} />}
+            {ends.length === 2 && <Cable from={ends[0]!} to={ends[1]!} color={color} hang={0.012} seed={`c${n}${cordSeed}`} exitTo={1} />}
             {ends.length === 1 && (
               <>
-                <Cable from={ends[0]!} to={parkPos(n)} color={color} hang={0.025} seed={`c${n}`} />
+                <Cable from={ends[0]!} to={parkPos(n)} color={color} hang={0.025} seed={`c${n}${cordSeed}`} />
                 <Plug position={parkPos(n)} n={n} color={color} raised={held} onClick={take} active={active} />
               </>
             )}
-            {ends.length === 0 && <Cable from={parkPos(n)} to={[parkPos(n)[0] + 0.012, PARK_Y - 0.02, 0.002]} color={color} hang={0.012} seed={`c${n}`} />}
+            {ends.length === 0 && (
+              <Cable from={parkPos(n)} to={freeEnd(n)} color={color} hang={0.01} seed={`free${n}${cordSeed}`} exitTo={0} />
+            )}
           </group>
         );
       })}

@@ -6,7 +6,7 @@ import type { Bomb, Slot } from "../core/types";
 import { getModule } from "../modules/registry";
 import { enableShadows, RCyl, Screw, Worn } from "./wear";
 import { CRATE, SLOT_SIZE, slotPlacement } from "./layout";
-import { drawTimer, makePaintTextures, makePlateTexture, makeStencilTexture, makeTimerCanvas, STENCIL_FONT } from "./textures";
+import { drawTimer, makeCanvasTexture, makePaintTextures, makePlateTexture, makeStencilTexture, makeTimerCanvas } from "./textures";
 
 export const slotKey = (s: Slot) => `${s.face}:${s.position}`;
 
@@ -29,14 +29,33 @@ const darkSteel = { color: "#232425", metalness: 0.8, roughness: 0.5 } as const;
  * Module status lamp: a small steel housing screwed to the plate, a chrome bezel and a domed glass lens.
  * The symbol under the glass says the state (○ to do, ✓ neutralised); it lights up once solved.
  */
+/** Lamp symbol, drawn as strokes so it fills the lens: ○ = to do, ✓ = neutralised. */
+function makeStatusTexture(solved: boolean): THREE.CanvasTexture {
+  return makeCanvasTexture(128, 128, (ctx) => {
+    ctx.fillStyle = solved ? "#2f6b35" : "#1a1a1a";
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = "#f1eee6";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 13;
+    ctx.beginPath();
+    if (solved) {
+      ctx.moveTo(30, 66);
+      ctx.lineTo(54, 90);
+      ctx.lineTo(100, 38);
+    } else {
+      ctx.arc(64, 64, 36, 0, Math.PI * 2);
+    }
+    ctx.stroke();
+  });
+}
+
 function StatusLamp({ texture, solved, position }: { texture: THREE.Texture; solved: boolean; position: [number, number, number] }) {
   return (
     <group position={position}>
       <RoundedBox args={[0.03, 0.03, 0.006]} radius={0.0018} smoothness={3} position={[0, 0, 0.003]}>
         <Worn kind="metal" color="#2c2e30" seed={`lamp${position.join()}`} roughness={0.55} />
       </RoundedBox>
-      <Screw position={[-0.0115, 0.0115, 0.0062]} size={0.0045} />
-      <Screw position={[0.0115, -0.0115, 0.0062]} size={0.0045} />
       {/* Bezel */}
       <mesh position={[0, 0, 0.0068]}>
         <torusGeometry args={[0.0088, 0.0016, 12, 40]} />
@@ -127,7 +146,7 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
   const status = useMemo(
     () =>
       regular
-        ? makePlateTexture([solved ? "✓" : "○"], { width: 128, height: 128, bg: solved ? "#2f6b35" : "#1a1a1a", fg: "#f1eee6", font: STENCIL_FONT })
+        ? makeStatusTexture(solved)
         : null,
     [regular, solved],
   );
