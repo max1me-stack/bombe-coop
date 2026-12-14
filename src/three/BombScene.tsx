@@ -1,0 +1,149 @@
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
+import { Canvas, useThree } from "@react-three/fiber";
+import { CameraControls } from "@react-three/drei";
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import type { Bomb, Slot } from "../core/types";
+import { Crate, slotKey } from "./Crate";
+import { CRATE, slotPlacement } from "./layout";
+
+const HOME_POSITION: [number, number, number] = [0.75, 0.6, 1.45];
+const HOME_TARGET: [number, number, number] = [0, 0, 0];
+const ZOOM_DISTANCE = 0.5;
+
+export interface BombSceneProps {
+  bomb: Bomb;
+  timeText: string;
+  strikes: number;
+  maxStrikes: number;
+  solved: ReadonlySet<number>;
+  selected: string | null;
+  onSelect(key: string | null): void;
+}
+
+/** Procedural studio environment for PBR reflections (no HDRI download). */
+function Environment() {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    scene.environmentIntensity = 0.35;
+    return () => {
+      scene.environment = null;
+      env.dispose();
+      pmrem.dispose();
+    };
+  }, [gl, scene]);
+  return null;
+}
+
+function Bench() {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -CRATE.h / 2, 0]} receiveShadow>
+      <planeGeometry args={[6, 6]} />
+      <meshStandardMaterial color="#2e241b" roughness={0.88} metalness={0.05} />
+    </mesh>
+  );
+}
+
+function CameraRig({ bomb, selected, viewToken }: { bomb: Bomb; selected: string | null; viewToken: number }) {
+  const controls = useRef<ComponentRef<typeof CameraControls>>(null);
+  useEffect(() => {
+    const c = controls.current;
+    if (!c) return;
+    const slot = selected ? bomb.slots.find((s) => slotKey(s) === selected) : undefined;
+    if (!slot) {
+      void c.setLookAt(...HOME_POSITION, ...HOME_TARGET, true);
+      return;
+    }
+    const { pos, normal } = slotPlacement(slot.face, slot.position);
+    void c.setLookAt(
+      pos[0] + normal[0] * ZOOM_DISTANCE,
+      pos[1] + normal[1] * ZOOM_DISTANCE + 0.05,
+      pos[2] + normal[2] * ZOOM_DISTANCE,
+      pos[0],
+      pos[1],
+      pos[2],
+      true,
+    );
+    // viewToken: re-run even when `selected` is unchanged (e.g. Échap while already in overview).
+  }, [bomb, selected, viewToken]);
+  return (
+    <CameraControls
+      ref={controls}
+      makeDefault
+      minDistance={0.3}
+      maxDistance={2.6}
+      minPolarAngle={0.2}
+      maxPolarAngle={Math.PI * 0.56}
+      truckSpeed={0}
+      smoothTime={0.35}
+    />
+  );
+}
+
+export function BombScene(props: BombSceneProps) {
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const [viewToken, setViewToken] = useState(0);
+  const { onSelect: notify } = props;
+  const onSelect = useCallback(
+    (key: string | null) => {
+      notify(key);
+      setViewToken((n) => n + 1);
+    },
+    [notify],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onSelect(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onSelect]);
+
+  return (
+    <Canvas
+      shadows
+      dpr={[1, 2]}
+      camera={{ position: HOME_POSITION, fov: 40, near: 0.05, far: 30 }}
+      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+      onPointerDown={(e) => (down.current = { x: e.clientX, y: e.clientY })}
+      onPointerMissed={(e) => {
+        // A click in the void (not a drag) zooms back out.
+        const d = down.current;
+        if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) onSelect(null);
+      }}
+    >
+      <color attach="background" args={["#0f1112"]} />
+      <fog attach="fog" args={["#0f1112", 3, 9]} />
+      <Environment />
+      <ambientLight intensity={0.12} />
+      {/* Work lamp above the bench */}
+      <spotLight
+        position={[1.2, 2.4, 1.6]}
+        angle={0.55}
+        penumbra={0.6}
+        intensity={28}
+        color="#ffdcae"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0004}
+      />
+      {/* Cold fill from behind */}
+      <directionalLight position={[-2, 1.2, -2]} intensity={0.6} color="#9fb4c8" />
+      <Crate
+        bomb={props.bomb}
+        timeText={props.timeText}
+        strikes={props.strikes}
+        maxStrikes={props.maxStrikes}
+        solved={props.solved}
+        selected={props.selected}
+        onSelectSlot={(s: Slot) => onSelect(slotKey(s))}
+      />
+      <Bench />
+      <CameraRig bomb={props.bomb} selected={props.selected} viewToken={viewToken} />
+    </Canvas>
+  );
+}
