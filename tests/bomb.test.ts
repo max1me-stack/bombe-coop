@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FACTORIES, generateBomb, MATRICULE_DIGITS, MAX_CELLS, MAX_SEALS, YEAR_MAX, YEAR_MIN } from "../src/core/bomb";
+import { FACTORIES, generateBomb, MATRICULE_DIGITS, MAX_CELLS, MAX_SEALS, SLOTS_PER_FACE, YEAR_MAX, YEAR_MIN } from "../src/core/bomb";
 import { DIFFICULTIES } from "../src/core/difficulty";
 import { CODE_ALPHABET, parseCode } from "../src/core/seed";
 import { Rng } from "../src/core/rng";
@@ -58,7 +58,7 @@ describe("bomb generation", () => {
     for (const d of DIFFICULTIES) {
       const bomb = generateBomb(parseCode(`ABCD-${d.digit}0`)!);
       const hasBack = bomb.slots.some((s) => s.face === "back");
-      expect(hasBack).toBe(d.modules + d.needy > 5);
+      expect(hasBack).toBe(d.modules + d.needy > SLOTS_PER_FACE - 1);
     }
   });
 });

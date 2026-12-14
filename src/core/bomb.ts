@@ -14,7 +14,10 @@ export const MAX_CELLS = 4;
 export const MAX_SEALS = 3;
 export const YEAR_MIN = 1961;
 export const YEAR_MAX = 1974;
-export const SLOTS_PER_FACE = 6;
+/** 4 columns × 2 rows per face: 16 slots, 15 usable (timer on front 0). */
+export const SLOT_COLUMNS = 4;
+export const SLOT_ROWS = 2;
+export const SLOTS_PER_FACE = SLOT_COLUMNS * SLOT_ROWS;
 
 export function generateBombInfo(rng: Rng): BombInfo {
   const pool = MATRICULE_LETTERS + MATRICULE_DIGITS;
@@ -51,10 +54,11 @@ export function generateSlots(rng: Rng, game: GameCode): Slot[] {
   ]);
 
   const useBack = total > SLOTS_PER_FACE - 1;
-  const frontFree = rng.shuffle([1, 2, 3, 4, 5]);
-  const backFree = rng.shuffle([0, 1, 2, 3, 4, 5]);
+  const positions = Array.from({ length: SLOTS_PER_FACE }, (_, i) => i);
+  const frontFree = rng.shuffle(positions.slice(1)); // 0 = timer
+  const backFree = rng.shuffle(positions);
   // Spread modules over both faces when the back is used, so the front stays busy.
-  const frontCount = useBack ? Math.min(5, Math.ceil(total / 2) + 1) : total;
+  const frontCount = useBack ? Math.min(SLOTS_PER_FACE - 1, Math.ceil(total / 2) + 1) : total;
   const frontPositions = new Set(frontFree.slice(0, frontCount));
   const backPositions = new Set(backFree.slice(0, total - frontCount));
 

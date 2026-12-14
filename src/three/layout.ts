@@ -1,16 +1,17 @@
+import { SLOT_COLUMNS } from "../core/bomb";
 import type { Face } from "../core/types";
 
-/** Crate dimensions in metres. */
-export const CRATE = { w: 0.96, h: 0.64, d: 0.5 } as const;
+/** Crate dimensions in metres (4 × 2 slots per face). */
+export const CRATE = { w: 1.24, h: 0.64, d: 0.5 } as const;
 export const SLOT_SIZE = 0.27;
-const COL_X = [-0.3, 0, 0.3] as const;
+const SLOT_PITCH = 0.295;
 const ROW_Y = [0.155, -0.155] as const;
 
 /** World-space centre of a slot and the outward normal of its face. */
 export function slotPlacement(face: Face, position: number): { pos: [number, number, number]; normal: [number, number, number] } {
-  const col = position % 3;
-  const row = Math.floor(position / 3);
-  const x = COL_X[col] ?? 0;
+  const col = position % SLOT_COLUMNS;
+  const row = Math.floor(position / SLOT_COLUMNS);
+  const x = (col - (SLOT_COLUMNS - 1) / 2) * SLOT_PITCH;
   const y = ROW_Y[row] ?? 0;
   // Back face: reading order as seen from behind (viewer's left is world +x).
   return face === "front"

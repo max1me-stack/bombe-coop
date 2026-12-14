@@ -128,7 +128,7 @@ function ManualDocument({ game, onClose }: { game: GameCode; onClose(): void }) 
             (✕). Chaque erreur accélère la minuterie. À ce niveau, la {game.difficulty.maxStrikes}e erreur déclenche la charge.
           </p>
           <p>
-            Au-delà de cinq modules, la caisse en porte aussi sur sa face arrière. Les emplacements inutilisés sont fermés par un obturateur.
+            Au-delà de sept modules, la caisse en porte aussi sur sa face arrière. Les emplacements inutilisés sont fermés par un obturateur.
           </p>
         </section>
 
