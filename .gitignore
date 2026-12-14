@@ -1,0 +1,24 @@
+# Dépendances et build
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environnement et secrets
+.env
+.env.*
+
+# Sources lourdes (fichiers de travail Blender, textures brutes non compressées)
+*.blend
+*.blend1
+assets-raw/
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+
+# Réglages locaux de Claude Code
+.claude/settings.local.json
