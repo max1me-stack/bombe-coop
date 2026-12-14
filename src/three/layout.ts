@@ -1,8 +1,8 @@
 import { SLOT_COLUMNS } from "../core/bomb";
 import type { Face } from "../core/types";
 
-/** Crate dimensions in metres (4 × 2 slots per face). */
-export const CRATE = { w: 1.24, h: 0.64, d: 0.5 } as const;
+/** Crate dimensions in metres (3 × 2 slots per face). */
+export const CRATE = { w: 0.96, h: 0.64, d: 0.5 } as const;
 export const SLOT_SIZE = 0.27;
 const SLOT_PITCH = 0.295;
 const ROW_Y = [0.155, -0.155] as const;

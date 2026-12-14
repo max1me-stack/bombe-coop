@@ -7,7 +7,7 @@ import type { Bomb, Slot } from "../core/types";
 import { Crate, slotKey } from "./Crate";
 import { CRATE, slotPlacement } from "./layout";
 
-const HOME_POSITION: [number, number, number] = [0.85, 0.7, 1.8];
+const HOME_POSITION: [number, number, number] = [0.75, 0.6, 1.45];
 const HOME_TARGET: [number, number, number] = [0, 0, 0];
 const ZOOM_DISTANCE = 0.5;
 

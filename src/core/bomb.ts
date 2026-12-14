@@ -14,8 +14,8 @@ export const MAX_CELLS = 4;
 export const MAX_SEALS = 3;
 export const YEAR_MIN = 1961;
 export const YEAR_MAX = 1974;
-/** 4 columns × 2 rows per face: 16 slots, 15 usable (timer on front 0). */
-export const SLOT_COLUMNS = 4;
+/** 3 columns × 2 rows per face: 12 slots, 11 usable (timer on front 0). */
+export const SLOT_COLUMNS = 3;
 export const SLOT_ROWS = 2;
 export const SLOTS_PER_FACE = SLOT_COLUMNS * SLOT_ROWS;
 

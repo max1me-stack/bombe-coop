@@ -46,6 +46,6 @@ describe("game code", () => {
 
   it("difficulty table matches the spec", () => {
     expect(getDifficulty("recrue")).toMatchObject({ modules: 3, needy: 0, timeSeconds: 300, maxStrikes: 3 });
-    expect(getDifficulty("sectionD")).toMatchObject({ modules: 11, needy: 2, timeSeconds: 420, maxStrikes: 2 });
+    expect(getDifficulty("sectionD")).toMatchObject({ modules: 9, needy: 2, timeSeconds: 420, maxStrikes: 2 });
   });
 });
