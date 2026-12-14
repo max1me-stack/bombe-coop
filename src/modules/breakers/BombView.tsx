@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
+import { RCyl, Worn } from "../../three/wear";
 import { hoverProps, onPart, type BombViewProps } from "../view";
 import { BREAKER_COUNT, load, METER_MAX, OVERLOAD_AMPS, type BreakersAction, type BreakersState } from "./logic";
 
@@ -111,16 +112,16 @@ function Breaker({ x, on, rating, onClick, active }: { x: number; on: boolean; r
     <group position={[x, BREAKER_Y, 0]}>
       <mesh position={[0, 0, 0.007]}>
         <boxGeometry args={[0.032, 0.062, 0.014]} />
-        <meshStandardMaterial color="#1d1f20" roughness={0.5} />
+        <Worn kind="plastic" color="#222426" seed={`brk${x}`} />
       </mesh>
       <mesh position={[0, 0, 0.0142]}>
         <planeGeometry args={[0.032, 0.062]} />
         <meshStandardMaterial map={face} roughness={0.5} />
       </mesh>
       <group ref={lever} position={[0, 0, 0.014]} onClick={onClick} {...hoverProps(active)}>
-        <mesh position={[0, 0, 0.012]}>
-          <boxGeometry args={[0.012, 0.012, 0.024]} />
-          <meshStandardMaterial color="#d9d4c6" roughness={0.4} />
+        <mesh position={[0, 0, 0.012]} rotation={[Math.PI / 2, 0, 0]}>
+          <RCyl args={[0.0065, 0.0055, 0.024, 0.0022, 20]} />
+          <Worn kind="plastic" color="#d9d4c6" seed={`lev${x}`} />
         </mesh>
       </group>
       <mesh position={[0, -0.042, 0.0015]}>
@@ -152,8 +153,8 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
       {/* Ammeter */}
       <group position={[METER_POS[0], METER_POS[1], 0]}>
         <mesh position={[0, 0, 0.005]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[METER_R + 0.006, METER_R + 0.006, 0.01, 48]} />
-          <meshStandardMaterial color="#2a2b2c" metalness={0.8} roughness={0.35} />
+          <RCyl args={[METER_R + 0.0055, METER_R + 0.0065, 0.01, 0.0028, 64]} />
+          <Worn kind="metal" color="#34363a" seed="meter" />
         </mesh>
         <mesh position={[0, 0, 0.0101]}>
           <circleGeometry args={[METER_R, 64]} />
@@ -180,7 +181,7 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
       <group position={[0.085, 0.06, 0]}>
         <mesh position={[0, 0, 0.005]}>
           <boxGeometry args={[0.04, 0.05, 0.01]} />
-          <meshStandardMaterial color="#232526" metalness={0.7} roughness={0.45} />
+          <Worn kind="metal" color="#2a2c2e" seed="armbase" roughness={0.5} />
         </mesh>
         <group
           ref={arm}
@@ -192,12 +193,12 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
           {...hoverProps(active)}
         >
           <mesh position={[0, 0.018, 0.004]}>
-            <boxGeometry args={[0.007, 0.04, 0.007]} />
-            <meshStandardMaterial color="#c3bfb5" metalness={0.9} roughness={0.25} />
+            <RCyl args={[0.0032, 0.0038, 0.04, 0.001, 16]} />
+            <Worn kind="brushed" color="#c3bfb5" seed="armrod" />
           </mesh>
           <mesh position={[0, 0.04, 0.004]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.007, 0.007, 0.03, 16]} />
-            <meshStandardMaterial color="#141414" roughness={0.3} />
+            <RCyl args={[0.0068, 0.0075, 0.03, 0.003, 24]} />
+            <Worn kind="plastic" color="#1a1a1a" seed="armknob" roughness={0.35} />
           </mesh>
         </group>
         <mesh position={[0, -0.035, 0.001]}>

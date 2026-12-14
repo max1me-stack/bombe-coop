@@ -1,7 +1,9 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { Rng } from "../../core/rng";
 import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
+import { RCyl, Worn } from "../../three/wear";
 import { hoverProps, onPart, type BombViewProps } from "../view";
 import type { DialAction, DialState } from "./logic";
 
@@ -40,6 +42,31 @@ function wheelTexture() {
       ctx.textBaseline = "middle";
       ctx.fillText(String(digit), x, y + 2);
     });
+    // Wear: fingers drag clockwise from each hole towards the stop and polish the black paint.
+    const rng = new Rng("dial-wear");
+    ctx.lineCap = "round";
+    for (let k = 0; k < 10; k++) {
+      const a0 = (-holeAngleDeg(k) * Math.PI) / 180;
+      for (let s = 0; s < 3; s++) {
+        ctx.strokeStyle = `rgba(150,150,150,${0.05 + rng.next() * 0.06})`;
+        ctx.lineWidth = 10 + rng.next() * 18;
+        ctx.beginPath();
+        ctx.arc(c, c, 256 * HOLE_RING + (rng.next() - 0.5) * 30, a0 + 0.15, a0 + 0.5 + rng.next() * 0.6);
+        ctx.stroke();
+      }
+    }
+    for (let i = 0; i < 90; i++) {
+      const x = rng.next() * 512;
+      const y = rng.next() * 512;
+      const ang = rng.next() * Math.PI * 2;
+      const len = 6 + rng.next() * 40;
+      ctx.strokeStyle = `rgba(200,200,200,${0.06 + rng.next() * 0.12})`;
+      ctx.lineWidth = 0.6 + rng.next();
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      ctx.stroke();
+    }
     // Centre card
     ctx.fillStyle = "#e8e0c8";
     ctx.beginPath();
@@ -132,8 +159,8 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
       {/* Rotary dial */}
       <group position={[DIAL_CENTER[0], DIAL_CENTER[1], 0]}>
         <mesh position={[0, 0, 0.004]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[DIAL_R * 1.06, DIAL_R * 1.06, 0.008, 48]} />
-          <meshStandardMaterial color="#d9d3bf" roughness={0.5} />
+          <RCyl args={[DIAL_R * 1.05, DIAL_R * 1.07, 0.008, 0.0025, 64]} />
+          <Worn kind="plastic" color="#d9d3bf" seed="bezel" />
         </mesh>
         <mesh ref={wheelRef} position={[0, 0, 0.0085]} onClick={onWheel} {...hoverProps(active)}>
           <circleGeometry args={[DIAL_R, 64]} />
@@ -145,7 +172,7 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
           rotation={[0, 0, (-60 * Math.PI) / 180]}
         >
           <boxGeometry args={[0.022, 0.005, 0.008]} />
-          <meshStandardMaterial color="#c9c9c9" metalness={0.9} roughness={0.25} />
+          <Worn kind="brushed" color="#c9c9c9" seed="stop" />
         </mesh>
       </group>
 
@@ -154,7 +181,7 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
         {[-1, 1].map((k) => (
           <mesh key={k} position={[0, k * 0.07, 0.012]}>
             <boxGeometry args={[0.03, 0.012, 0.024]} />
-            <meshStandardMaterial color="#151515" roughness={0.35} />
+            <Worn kind="plastic" color="#1a1a1a" seed={`cradle${k}`} roughness={0.4} />
           </mesh>
         ))}
         <mesh position={[0, 0, 0.0015]}>
@@ -163,13 +190,13 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
         </mesh>
         <group ref={handsetRef} position={[0, 0, 0.018]} onClick={onPart(active, () => onAction({ type: "hook" }))} {...hoverProps(active)}>
           <mesh>
-            <capsuleGeometry args={[0.009, 0.13, 6, 16]} />
-            <meshStandardMaterial color="#121212" roughness={0.3} />
+            <capsuleGeometry args={[0.009, 0.13, 8, 24]} />
+            <Worn kind="plastic" color="#161616" seed="handset" roughness={0.32} repeat={[1, 3]} />
           </mesh>
           {[-1, 1].map((k) => (
             <mesh key={k} position={[0, k * 0.07, 0.004]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.018, 0.016, 0.022, 24]} />
-              <meshStandardMaterial color="#121212" roughness={0.3} />
+              <RCyl args={[0.018, 0.015, 0.022, 0.005, 32]} />
+              <Worn kind="plastic" color="#161616" seed={`cup${k}`} roughness={0.32} />
             </mesh>
           ))}
         </group>

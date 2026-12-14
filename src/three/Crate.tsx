@@ -4,6 +4,8 @@ import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Bomb, Slot } from "../core/types";
 import { getModule } from "../modules/registry";
+import { Rng } from "../core/rng";
+import { RCyl, Worn } from "./wear";
 import { CRATE, SLOT_SIZE, slotPlacement } from "./layout";
 import { drawTimer, makePaintTextures, makePlateTexture, makeStencilTexture, makeTimerCanvas, STENCIL_FONT } from "./textures";
 
@@ -24,12 +26,21 @@ interface CrateProps {
 const steel = { color: "#3b3d3e", metalness: 0.85, roughness: 0.42 } as const;
 const darkSteel = { color: "#232425", metalness: 0.8, roughness: 0.5 } as const;
 
+/** Slotted screw head: domed, each one turned to its own angle. */
 function Screw({ position }: { position: [number, number, number] }) {
+  const key = position.map((v) => v.toFixed(3)).join(",");
+  const angle = useMemo(() => new Rng(`screw:${key}`).next() * Math.PI, [key]);
   return (
-    <mesh position={position} rotation={[Math.PI / 2, 0, 0]} castShadow>
-      <cylinderGeometry args={[0.009, 0.009, 0.006, 16]} />
-      <meshStandardMaterial color="#8a8780" metalness={0.9} roughness={0.35} />
-    </mesh>
+    <group position={position} rotation={[0, 0, angle]}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <RCyl args={[0.0078, 0.009, 0.006, 0.0026, 24]} />
+        <Worn kind="metal" color="#8a8780" seed={`screw${key}`} />
+      </mesh>
+      <mesh position={[0, 0, 0.0032]}>
+        <boxGeometry args={[0.0145, 0.0018, 0.0016]} />
+        <meshStandardMaterial color="#2b2a27" metalness={0.6} roughness={0.7} />
+      </mesh>
+    </group>
   );
 }
 
@@ -48,9 +59,10 @@ function Rivets() {
   return (
     <>
       {items.map((p, i) => (
-        <mesh key={i} position={p} castShadow>
-          <sphereGeometry args={[0.0075, 12, 8]} />
-          <meshStandardMaterial color="#4a4d34" metalness={0.6} roughness={0.55} />
+        // Domed rivet heads, each slightly different (hand-set).
+        <mesh key={i} position={p} rotation={[p[2] > 0 ? Math.PI / 2 : -Math.PI / 2, 0, i * 1.7]} scale={[1, 0.55 + ((i * 37) % 10) * 0.02, 1]} castShadow>
+          <sphereGeometry args={[0.0075, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <Worn kind="metal" color="#4a4d34" seed={`rivet${i}`} metalness={0.55} roughness={0.6} />
         </mesh>
       ))}
     </>
@@ -133,7 +145,8 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
     >
       <mesh position={[0, 0, 0.004]} castShadow receiveShadow>
         <boxGeometry args={[s, s, 0.012]} />
-        <meshStandardMaterial {...(c.kind === "empty" ? darkSteel : steel)} />
+        {/* Painted steel plate: scuffs, fingerprints and scratches where hands work */}
+        <Worn kind="metal" color={c.kind === "empty" ? darkSteel.color : steel.color} seed={`plate${key}`} metalness={0.7} roughness={0.5} repeat={[2, 2]} />
       </mesh>
       {[-1, 1].flatMap((sx) =>
         [-1, 1].map((sy) =>
@@ -157,18 +170,18 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
 
 function Handle({ side }: { side: 1 | -1 }) {
   const x = side * (CRATE.w / 2 + 0.035);
-  const mat = <meshStandardMaterial color="#2a2b28" metalness={0.7} roughness={0.5} />;
+  const mat = <Worn kind="metal" color="#2f302c" seed={`handle${side}`} metalness={0.75} roughness={0.5} repeat={[1, 3]} />;
   return (
     <group position={[x, 0.17, 0]}>
       {/* Grip bar along z */}
       <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <cylinderGeometry args={[0.011, 0.011, 0.22, 16]} />
+        <RCyl args={[0.011, 0.011, 0.22, 0.004, 24]} />
         {mat}
       </mesh>
       {/* Stand-offs along x, back to the crate wall */}
       {[-1, 1].map((k) => (
         <mesh key={k} position={[-side * 0.0175, 0, k * 0.1]} rotation={[0, 0, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.009, 0.009, 0.035, 12]} />
+          <RCyl args={[0.009, 0.0105, 0.035, 0.002, 20]} />
           {mat}
         </mesh>
       ))}
@@ -192,12 +205,12 @@ function Cells({ count }: { count: number }) {
           {/* Holder */}
           <mesh position={[0.012, 0, 0]} castShadow>
             <boxGeometry args={[0.02, 0.06, 0.15]} />
-            <meshStandardMaterial {...darkSteel} />
+            <Worn kind="metal" color={darkSteel.color} seed={`holder${i}`} />
           </mesh>
           {/* Cell (cylinder along z) */}
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.022, 0.022, 0.12, 24]} />
-            <meshStandardMaterial color="#6b6248" metalness={0.5} roughness={0.45} />
+            <RCyl args={[0.022, 0.022, 0.12, 0.004, 32]} />
+            <Worn kind="metal" color="#6b6248" seed={`cell${i}`} metalness={0.5} roughness={0.5} repeat={[1, 2]} />
           </mesh>
           <Decal texture={label} size={[0.08, 0.035]} position={[-0.0225, 0, 0]} rotation={[0, -Math.PI / 2, 0]} transparent={false} />
         </group>
@@ -230,23 +243,24 @@ function RightSide({ bomb }: { bomb: Bomb }) {
               <>
                 <mesh position={[0, 0.05, -0.025]} rotation={[0.5, 0, 0]}>
                   <cylinderGeometry args={[0.0018, 0.0018, 0.045, 8]} />
-                  <meshStandardMaterial color="#b0b0b0" metalness={0.9} roughness={0.3} />
+                  <Worn kind="brushed" color="#b0b0b0" seed="wire" repeat={[1, 4]} />
                 </mesh>
                 <mesh position={[0, 0.05, 0.03]} rotation={[-0.3, 0, 0]}>
                   <cylinderGeometry args={[0.0018, 0.0018, 0.03, 8]} />
-                  <meshStandardMaterial color="#b0b0b0" metalness={0.9} roughness={0.3} />
+                  <Worn kind="brushed" color="#b0b0b0" seed="wire" repeat={[1, 4]} />
                 </mesh>
               </>
             ) : (
               <mesh position={[0, 0.045, 0]}>
                 <torusGeometry args={[0.035, 0.0018, 8, 24, Math.PI]} />
-                <meshStandardMaterial color="#b0b0b0" metalness={0.9} roughness={0.3} />
+                <Worn kind="brushed" color="#b0b0b0" seed="wire" repeat={[1, 4]} />
               </mesh>
             )}
             <group position={seal.broken ? [0.0, -0.025, 0.01] : [0, 0, 0]} rotation={seal.broken ? [0.6, 0, 0.3] : [0, 0, 0]}>
               <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-                <cylinderGeometry args={[0.022, 0.022, 0.012, 24]} />
-                <meshStandardMaterial color="#77787a" metalness={0.6} roughness={0.55} />
+                {/* Lead seal: soft metal, crushed by the pliers, so a fat fillet and a dull finish */}
+                <RCyl args={[0.021, 0.0225, 0.012, 0.0045, 32]} />
+                <Worn kind="metal" color="#7b7c7e" seed={`seal${i}`} metalness={0.45} roughness={0.7} />
               </mesh>
               {tex && <Decal texture={tex} size={[0.026, 0.026]} position={[0.0065, 0, 0]} rotation={[0, Math.PI / 2, 0]} transparent={false} />}
             </group>
