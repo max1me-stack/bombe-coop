@@ -3,7 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Rng } from "../../core/rng";
 import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
-import { RCyl, Worn } from "../../three/wear";
+import { RoundedBox } from "@react-three/drei";
+import { RCyl, Screw, Worn } from "../../three/wear";
 import { hoverProps, onPart, type BombViewProps } from "../view";
 import type { DialAction, DialState } from "./logic";
 
@@ -57,7 +58,7 @@ function plateTexture() {
       const y = c + Math.sin(a) * R * HOLE_RING;
       // Printed digit, slightly soft (letterpress on enamel).
       ctx.fillStyle = "#151310";
-      ctx.font = `bold 50px ${MONO_FONT}`;
+      ctx.font = `bold 40px ${MONO_FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.shadowColor = "rgba(0,0,0,0.35)";
@@ -66,10 +67,19 @@ function plateTexture() {
       ctx.shadowBlur = 0;
       // Contact shadow inside the well: darker under the top-right wall (the lamp comes from the top right).
       const hr = R * HOLE_R;
-      const g = ctx.createRadialGradient(x - hr * 0.25, y + hr * 0.25, hr * 0.45, x, y, hr * 1.05);
+      // Ambient occlusion: the bottom of a 7 mm well only gets light from straight above.
+      const ao = ctx.createRadialGradient(x, y, hr * 0.35, x, y, hr * 1.02);
+      ao.addColorStop(0, "rgba(0,0,0,0)");
+      ao.addColorStop(0.6, "rgba(0,0,0,0.35)");
+      ao.addColorStop(1, "rgba(0,0,0,0.92)");
+      ctx.fillStyle = ao;
+      ctx.beginPath();
+      ctx.arc(x, y, hr * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      const g = ctx.createRadialGradient(x - hr * 0.35, y + hr * 0.35, hr * 0.5, x, y, hr * 1.05);
       g.addColorStop(0, "rgba(0,0,0,0)");
-      g.addColorStop(0.75, "rgba(0,0,0,0.22)");
-      g.addColorStop(1, "rgba(0,0,0,0.6)");
+      g.addColorStop(0.7, "rgba(0,0,0,0.25)");
+      g.addColorStop(1, "rgba(0,0,0,0.55)");
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(x, y, hr * 1.1, 0, Math.PI * 2);
@@ -89,13 +99,144 @@ function wheelGeometry(): THREE.ExtrudeGeometry {
     shape.holes.push(hole);
   });
   return new THREE.ExtrudeGeometry(shape, {
-    depth: 0.0024,
+    depth: 0.0065,
     bevelEnabled: true,
     bevelThickness: 0.0008,
     bevelSize: 0.0008,
     bevelSegments: 4,
     curveSegments: 40,
   });
+}
+
+/** Handset: a moulded handle bowed towards the panel, thicker towards both cups. */
+const HANDSET_END = 0.064;
+const CUP_FLOOR = 0.0145; // depth of the grille floor along the cup axis
+const CUP_INNER = 0.0138;
+
+function handleGeometry(): THREE.TubeGeometry {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -HANDSET_END - 0.004, 0.016),
+    new THREE.Vector3(0, -0.04, 0.006),
+    new THREE.Vector3(0, 0, 0.001),
+    new THREE.Vector3(0, 0.04, 0.006),
+    new THREE.Vector3(0, HANDSET_END + 0.004, 0.016),
+  ]);
+  const segments = 80;
+  const radial = 20;
+  const g = new THREE.TubeGeometry(curve, segments, 0.0075, radial, false);
+  // Swell towards the cups, slightly oval section (wider than deep), like a moulded grip.
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const centre = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments;
+    curve.getPointAt(u, centre);
+    const swell = 1 + 0.32 * Math.pow(Math.abs(u - 0.5) * 2, 3);
+    for (let j = 0; j <= radial; j++) {
+      const idx = i * (radial + 1) + j;
+      v.fromBufferAttribute(pos, idx).sub(centre);
+      v.x *= swell * 1.12;
+      v.y *= swell;
+      v.z *= swell * 0.9;
+      v.add(centre);
+      pos.setXYZ(idx, v.x, v.y, v.z);
+    }
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Ear/mouth cup: flared bowl with a rolled rim and a recessed floor (lathe around its own axis). */
+function cupGeometry(): THREE.LatheGeometry {
+  const p = (r: number, h: number) => new THREE.Vector2(r, h);
+  const pts = [
+    p(0.0001, -0.004),
+    p(0.0085, -0.004),
+    p(0.0105, 0.002),
+    p(0.0145, 0.009),
+    p(0.0168, 0.0145),
+    p(0.0176, 0.0168),
+    p(0.0172, 0.0185),
+    p(0.016, 0.0192),
+    p(0.0147, 0.0186),
+    p(0.0141, 0.017),
+    p(CUP_INNER, CUP_FLOOR),
+    p(0.0001, CUP_FLOOR),
+  ];
+  const g = new THREE.LatheGeometry(pts, 48);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Grille discs: dark drilled holes with a lit lower edge, plus a matching bump map. */
+function grilleTextures(kind: "ear" | "mouth") {
+  const holes: Array<[number, number, number]> = [];
+  const c = 128;
+  if (kind === "ear") {
+    // Hexagonal cluster.
+    const step = 22;
+    for (let row = -4; row <= 4; row++)
+      for (let col = -4; col <= 4; col++) {
+        const x = c + col * step + (row % 2 ? step / 2 : 0);
+        const y = c + row * step * 0.87;
+        if (Math.hypot(x - c, y - c) < 92) holes.push([x, y, 6.5]);
+      }
+  } else {
+    // Concentric rings around a centre hole.
+    holes.push([c, c, 8]);
+    for (const [ring, n] of [
+      [34, 8],
+      [62, 14],
+      [88, 20],
+    ] as const)
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        holes.push([c + Math.cos(a) * ring, c + Math.sin(a) * ring, 7]);
+      }
+  }
+  const map = makeCanvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = "#1c1c1c";
+    ctx.fillRect(0, 0, 256, 256);
+    const rng = new Rng(`grille-${kind}`);
+    for (let i = 0; i < 1500; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${rng.next() * 0.05})`;
+      ctx.fillRect(rng.next() * 256, rng.next() * 256, 1, 1);
+    }
+    for (const [x, y, r] of holes) {
+      ctx.fillStyle = "#000";
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      // Chamfer catching the lamp on the lower-left edge.
+      ctx.strokeStyle = "rgba(160,160,160,0.45)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 0.8, Math.PI * 0.55, Math.PI * 1.15);
+      ctx.stroke();
+    }
+    // Dust settled in the bowl edge.
+    const g = ctx.createRadialGradient(c, c, 90, c, c, 128);
+    g.addColorStop(0, "rgba(90,85,70,0)");
+    g.addColorStop(1, "rgba(90,85,70,0.35)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  });
+  const bump = makeCanvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = "#808080";
+    ctx.fillRect(0, 0, 256, 256);
+    for (const [x, y, r] of holes) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r + 1.5);
+      g.addColorStop(0, "#000");
+      g.addColorStop(0.75, "#101010");
+      g.addColorStop(1, "#808080");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r + 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  bump.colorSpace = THREE.NoColorSpace;
+  return { map, bump };
 }
 
 function cardTexture() {
@@ -144,6 +285,9 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
   const plate = useMemo(plateTexture, []);
   const card = useMemo(cardTexture, []);
   const wheelGeo = useMemo(wheelGeometry, []);
+  const handleGeo = useMemo(handleGeometry, []);
+  const cupGeo = useMemo(cupGeometry, []);
+  const grilles = useMemo(() => ({ ear: grilleTextures("ear"), mouth: grilleTextures("mouth") }), []);
   const dialRef = useRef<THREE.Group>(null);
   const label = useMemo(() => labelTexture(`${state.codeName} ${state.callDigit}`), [state.codeName, state.callDigit]);
   const offHookTex = useMemo(() => engravedTexture("▲ DÉCROCHÉ"), []);
@@ -165,7 +309,7 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
     const h = handsetRef.current;
     if (h) {
       const lift = state.offHook ? 1 : 0;
-      h.position.z += (0.018 + lift * 0.05 - h.position.z) * Math.min(1, dt * 12);
+      h.position.z += (0.012 + lift * 0.045 - h.position.z) * Math.min(1, dt * 12);
       h.rotation.y += (lift * 0.5 - h.rotation.y) * Math.min(1, dt * 12);
     }
   });
@@ -206,26 +350,26 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
           {/* Number plate, seen through the holes */}
           <mesh position={[0, 0, 0.0082]}>
             <circleGeometry args={[DIAL_R, 64]} />
-            <meshStandardMaterial map={plate} roughness={0.45} />
+            <meshStandardMaterial map={plate} roughness={0.6} color="#cfc8b4" />
           </mesh>
-          <group ref={wheelRef} position={[0, 0, 0.0096]}>
+          <group ref={wheelRef} position={[0, 0, 0.0102]}>
             <mesh geometry={wheelGeo}>
-              <Worn kind="plastic" color="#141414" seed="wheel" roughness={0.28} repeat={[10, 10]} />
+              <Worn kind="plastic" color="#141414" seed="wheel" roughness={0.22} repeat={[10, 10]} />
             </mesh>
           </group>
           {/* Fixed centre card under a chrome ring */}
-          <mesh position={[0, 0, 0.0134]}>
+          <mesh position={[0, 0, 0.0178]}>
             <circleGeometry args={[DIAL_R * 0.34, 48]} />
             <meshStandardMaterial map={card} roughness={0.6} />
           </mesh>
-          <mesh position={[0, 0, 0.0134]}>
+          <mesh position={[0, 0, 0.0178]}>
             <torusGeometry args={[DIAL_R * 0.35, 0.0016, 10, 64]} />
             <Worn kind="brushed" color="#cfcbc2" seed="cardring" />
           </mesh>
         </group>
         {/* Finger stop at -60° */}
         <mesh
-          position={[Math.cos((-60 * Math.PI) / 180) * DIAL_R * 0.98, Math.sin((-60 * Math.PI) / 180) * DIAL_R * 0.98, 0.0155]}
+          position={[Math.cos((-60 * Math.PI) / 180) * DIAL_R * 0.98, Math.sin((-60 * Math.PI) / 180) * DIAL_R * 0.98, 0.0195]}
           rotation={[0, 0, (-60 * Math.PI) / 180]}
         >
           <boxGeometry args={[0.022, 0.005, 0.008]} />
@@ -233,29 +377,59 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
         </mesh>
       </group>
 
-      {/* Cradle + handset */}
+      {/* Cradle: screwed base plate and two forks holding the handle */}
       <group position={[0.1, -0.01, 0]}>
-        {[-1, 1].map((k) => (
-          <mesh key={k} position={[0, k * 0.07, 0.012]}>
-            <boxGeometry args={[0.03, 0.012, 0.024]} />
-            <Worn kind="plastic" color="#1a1a1a" seed={`cradle${k}`} roughness={0.4} />
-          </mesh>
+        <RoundedBox args={[0.036, 0.12, 0.004]} radius={0.0015} smoothness={3} position={[0, 0, 0.002]}>
+          <Worn kind="metal" color="#2a2c2e" seed="cradlebase" roughness={0.55} />
+        </RoundedBox>
+        {[
+          [-0.012, 0.052],
+          [0.012, 0.052],
+          [-0.012, -0.052],
+          [0.012, -0.052],
+        ].map(([sx, sy]) => (
+          <Screw key={`${sx}${sy}`} position={[sx as number, sy as number, 0.0045]} size={0.005} />
         ))}
-        <mesh position={[0, 0, 0.0015]}>
-          <planeGeometry args={[0.045, 0.012]} />
+        <mesh position={[0, 0, 0.0041]}>
+          <planeGeometry args={[0.032, 0.01]} />
           <meshStandardMaterial map={offHookTex} />
         </mesh>
-        <group ref={handsetRef} position={[0, 0, 0.018]} onClick={onPart(active, () => onAction({ type: "hook" }))} {...hoverProps(active)}>
-          <mesh>
-            <capsuleGeometry args={[0.009, 0.13, 8, 24]} />
-            <Worn kind="plastic" color="#161616" seed="handset" roughness={0.32} repeat={[1, 3]} />
+        {[-1, 1].map((k) => (
+          <group key={k} position={[0, k * 0.036, 0.004]}>
+            {[-1, 1].map((s) => (
+              <RoundedBox key={s} args={[0.005, 0.009, 0.016]} radius={0.0018} smoothness={3} position={[s * 0.0105, 0, 0.008]}>
+                <Worn kind="plastic" color="#1a1a1a" seed={`fork${k}${s}`} roughness={0.4} />
+              </RoundedBox>
+            ))}
+            <RoundedBox args={[0.026, 0.009, 0.004]} radius={0.0015} smoothness={3} position={[0, 0, 0.002]}>
+              <Worn kind="plastic" color="#1a1a1a" seed={`forkbase${k}`} roughness={0.4} />
+            </RoundedBox>
+          </group>
+        ))}
+        <group ref={handsetRef} position={[0, 0, 0.012]} onClick={onPart(active, () => onAction({ type: "hook" }))} {...hoverProps(active)}>
+          <mesh geometry={handleGeo}>
+            <Worn kind="plastic" color="#171717" seed="handset" roughness={0.3} repeat={[4, 1]} />
           </mesh>
-          {[-1, 1].map((k) => (
-            <mesh key={k} position={[0, k * 0.07, 0.004]} rotation={[Math.PI / 2, 0, 0]}>
-              <RCyl args={[0.018, 0.015, 0.022, 0.005, 32]} />
-              <Worn kind="plastic" color="#161616" seed={`cup${k}`} roughness={0.32} />
-            </mesh>
-          ))}
+          {(["ear", "mouth"] as const).map((kind) => {
+            const k = kind === "ear" ? 1 : -1;
+            return (
+              <group key={kind} position={[0, k * HANDSET_END, 0.012]} rotation={[Math.PI / 2 - k * 0.32, 0, 0]}>
+                <mesh geometry={cupGeo}>
+                  <Worn kind="plastic" color="#171717" seed={`cup${kind}`} roughness={0.3} />
+                </mesh>
+                {/* Perforated grille at the bottom of the cup */}
+                <mesh position={[0, CUP_FLOOR + 0.0002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                  <circleGeometry args={[CUP_INNER, 40]} />
+                  <meshStandardMaterial
+                    map={grilles[kind].map}
+                    bumpMap={grilles[kind].bump}
+                    bumpScale={0.0015}
+                    roughness={0.45}
+                  />
+                </mesh>
+              </group>
+            );
+          })}
         </group>
       </group>
     </group>

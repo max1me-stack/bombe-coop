@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
 import { Rng } from "../../core/rng";
-import { RCyl, slotFaceTexture, Worn } from "../../three/wear";
+import { RCyl, Screw, slotFaceTexture, Worn } from "../../three/wear";
 import { hoverProps, onPart, type BombViewProps } from "../view";
 import { CORD_COUNT, type PatchAction, type PatchState, type Station } from "./logic";
 
@@ -240,6 +240,8 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
           <planeGeometry args={[0.05, 0.03]} />
           <meshStandardMaterial map={estFace} roughness={0.55} metalness={0.4} />
         </mesh>
+        <Screw position={[-0.019, 0, 0.0082]} size={0.0055} />
+        <Screw position={[0.019, 0, 0.0082]} size={0.0055} />
         <group
           ref={lever}
           position={[0, 0, 0.004]}

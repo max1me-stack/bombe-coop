@@ -4,8 +4,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Bomb, Slot } from "../core/types";
 import { getModule } from "../modules/registry";
-import { Rng } from "../core/rng";
-import { enableShadows, RCyl, Worn } from "./wear";
+import { enableShadows, RCyl, Screw, Worn } from "./wear";
 import { CRATE, SLOT_SIZE, slotPlacement } from "./layout";
 import { drawTimer, makePaintTextures, makePlateTexture, makeStencilTexture, makeTimerCanvas, STENCIL_FONT } from "./textures";
 
@@ -26,19 +25,32 @@ interface CrateProps {
 const steel = { color: "#3b3d3e", metalness: 0.85, roughness: 0.42 } as const;
 const darkSteel = { color: "#232425", metalness: 0.8, roughness: 0.5 } as const;
 
-/** Slotted screw head: domed, each one turned to its own angle. */
-function Screw({ position }: { position: [number, number, number] }) {
-  const key = position.map((v) => v.toFixed(3)).join(",");
-  const angle = useMemo(() => new Rng(`screw:${key}`).next() * Math.PI, [key]);
+/**
+ * Module status lamp: a small steel housing screwed to the plate, a chrome bezel and a domed glass lens.
+ * The symbol under the glass says the state (○ to do, ✓ neutralised); it lights up once solved.
+ */
+function StatusLamp({ texture, solved, position }: { texture: THREE.Texture; solved: boolean; position: [number, number, number] }) {
   return (
-    <group position={position} rotation={[0, 0, angle]}>
-      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <RCyl args={[0.0078, 0.009, 0.006, 0.0026, 24]} />
-        <Worn kind="metal" color="#8a8780" seed={`screw${key}`} />
+    <group position={position}>
+      <RoundedBox args={[0.03, 0.03, 0.006]} radius={0.0018} smoothness={3} position={[0, 0, 0.003]}>
+        <Worn kind="metal" color="#2c2e30" seed={`lamp${position.join()}`} roughness={0.55} />
+      </RoundedBox>
+      <Screw position={[-0.0115, 0.0115, 0.0062]} size={0.0045} />
+      <Screw position={[0.0115, -0.0115, 0.0062]} size={0.0045} />
+      {/* Bezel */}
+      <mesh position={[0, 0, 0.0068]}>
+        <torusGeometry args={[0.0088, 0.0016, 12, 40]} />
+        <Worn kind="brushed" color="#c9c6be" seed="lampbezel" />
       </mesh>
-      <mesh position={[0, 0, 0.0032]}>
-        <boxGeometry args={[0.0145, 0.0018, 0.0016]} />
-        <meshStandardMaterial color="#2b2a27" metalness={0.6} roughness={0.7} />
+      {/* Symbol plate under the glass */}
+      <mesh position={[0, 0, 0.0062]}>
+        <circleGeometry args={[0.0085, 32]} />
+        <meshStandardMaterial map={texture} emissiveMap={texture} emissive="#ffffff" emissiveIntensity={solved ? 0.9 : 0.05} roughness={0.5} />
+      </mesh>
+      {/* Domed glass */}
+      <mesh position={[0, 0, 0.0062]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.45, 1]}>
+        <sphereGeometry args={[0.0086, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshPhysicalMaterial color="#ffffff" transparent opacity={0.22} roughness={0.05} metalness={0} clearcoat={1} clearcoatRoughness={0.05} />
       </mesh>
     </group>
   );
@@ -158,7 +170,7 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
         <Decal texture={label} size={c.kind === "empty" ? [s * 0.8, s * 0.2] : [s * 0.7, s * 0.35]} position={[0, -0.01, 0.0105]} transparent={c.kind === "empty"} />
       )}
       {/* Status lamp in the top-right corner: ○ to do, ✓ solved */}
-      {status && <Decal texture={status} size={[0.022, 0.022]} position={[corner, corner, 0.0105]} transparent={false} />}
+      {regular && status && <StatusLamp texture={status} solved={solved} position={[corner - 0.002, corner - 0.002, 0.0098]} />}
       {def && c.kind === "module" && (
         <group position={[0, 0, 0.010]}>
           <def.BombView state={props.moduleStates[c.index]} onAction={(a: unknown) => props.onModuleAction(c.index, a)} active={active && !solved} />

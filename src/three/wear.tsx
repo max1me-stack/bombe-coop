@@ -410,3 +410,22 @@ export function slotFaceTexture(w: number, h: number, slotW: number, slotH: numb
   t.anisotropy = 8;
   return t;
 }
+
+/** Slotted screw head, domed, turned to its own angle. `size` = head diameter in metres. */
+export function Screw({ position, size = 0.018, color = "#8a8780" }: { position: [number, number, number]; size?: number; color?: string }) {
+  const key = position.map((v) => v.toFixed(4)).join(",");
+  const angle = useMemo(() => new Rng(`screw:${key}`).next() * Math.PI, [key]);
+  const r = size / 2;
+  return (
+    <group position={position} rotation={[0, 0, angle]}>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <RCyl args={[r * 0.87, r, r * 0.66, r * 0.29, 24]} />
+        <Worn kind="metal" color={color} seed={`screw${key}`} />
+      </mesh>
+      <mesh position={[0, 0, r * 0.36]}>
+        <boxGeometry args={[size * 0.8, r * 0.2, r * 0.18]} />
+        <meshStandardMaterial color="#2b2a27" metalness={0.6} roughness={0.7} />
+      </mesh>
+    </group>
+  );
+}

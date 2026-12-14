@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { fitText, makeCanvasTexture, MONO_FONT } from "../../three/textures";
-import { RCyl, slotFaceTexture, Worn } from "../../three/wear";
+import { RCyl, Screw, slotFaceTexture, Worn } from "../../three/wear";
 import { hoverProps, onPart, type BombViewProps } from "../view";
 import { BREAKER_COUNT, load, METER_MAX, OVERLOAD_AMPS, type BreakersAction, type BreakersState } from "./logic";
 
@@ -164,6 +164,14 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
           <RCyl args={[METER_R + 0.0055, METER_R + 0.0065, 0.01, 0.0028, 64]} />
           <Worn kind="metal" color="#34363a" seed="meter" />
         </mesh>
+        {/* Three screws hold the meter's bezel ring */}
+        {[90, 210, 330].map((deg) => (
+          <Screw
+            key={deg}
+            position={[Math.cos((deg * Math.PI) / 180) * (METER_R + 0.0025), Math.sin((deg * Math.PI) / 180) * (METER_R + 0.0025), 0.0102]}
+            size={0.004}
+          />
+        ))}
         <mesh position={[0, 0, 0.0101]}>
           <circleGeometry args={[METER_R, 64]} />
           <meshStandardMaterial map={meter} roughness={0.6} />
@@ -195,6 +203,8 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
           <planeGeometry args={[0.04, 0.05]} />
           <meshStandardMaterial map={armFace} roughness={0.55} metalness={0.4} />
         </mesh>
+        <Screw position={[0, 0.0222, 0.0102]} size={0.0045} />
+        <Screw position={[0, -0.0222, 0.0102]} size={0.0045} />
         <group
           ref={arm}
           position={[0, 0, 0.006]}

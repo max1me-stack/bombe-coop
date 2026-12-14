@@ -60,10 +60,12 @@ function CameraRig({ bomb, selected, viewToken }: { bomb: Bomb; selected: string
       return;
     }
     const { pos, normal } = slotPlacement(slot.face, slot.position);
+    // Slightly from above and to the right: reliefs (wells, slots, levers) read better than dead-on.
+    const side = 0.07;
     void c.setLookAt(
-      pos[0] + normal[0] * ZOOM_DISTANCE,
-      pos[1] + normal[1] * ZOOM_DISTANCE + 0.05,
-      pos[2] + normal[2] * ZOOM_DISTANCE,
+      pos[0] + normal[0] * ZOOM_DISTANCE + normal[2] * side,
+      pos[1] + normal[1] * ZOOM_DISTANCE + 0.09,
+      pos[2] + normal[2] * ZOOM_DISTANCE - normal[0] * side,
       pos[0],
       pos[1],
       pos[2],
