@@ -180,7 +180,6 @@ body {
 .punch-bottom { bottom: 22%; }
 .paper-header { text-align: center; border-bottom: 2px solid var(--ink); padding-bottom: 18px; margin-bottom: 28px; position: relative; }
 .paper-header p { margin: 4px 0; letter-spacing: 0.08em; font-size: 13px; }
-.paper-header s { text-decoration-thickness: 2px; }
 .copy-no { font-size: 12px !important; opacity: 0.8; }
 .paper h1 { font-size: 34px; margin: 6px 0; letter-spacing: 0.06em; text-transform: uppercase; }
 .paper h2 { font-size: 21px; text-transform: uppercase; border-bottom: 1px solid var(--ink); padding-bottom: 4px; margin-top: 40px; }
@@ -198,7 +197,6 @@ body {
 .stamp-red { color: rgba(160, 38, 24, 0.85); }
 .stamp-blue { color: rgba(30, 55, 120, 0.75); }
 .stamp-cover { top: 0; right: -40px; transform: rotate(9deg); font-size: 20px; }
-.stamp-date { bottom: 10px; left: -24px; transform: rotate(-6deg); font-size: 12px; }
 .stamp-checked { position: relative; display: table; margin: 24px 0 0 auto; transform: rotate(-4deg); font-size: 13px; }
 
 /* Pencil: graphite handwriting, a ring and an underline */
@@ -206,7 +204,6 @@ body {
   font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; color: #5b5853; text-shadow: 0 0 0.4px rgba(60, 58, 55, 0.6);
   transform: rotate(-1.5deg); margin-left: 24px; opacity: 0.9;
 }
-.pencil-corner { position: absolute; top: 46px; left: 96px; margin: 0; font-size: 13px; transform: rotate(-4deg); }
 .pencil-ring { padding: 0 4px; border: 1.5px solid rgba(85, 82, 78, 0.7); border-radius: 50% 45% 55% 40%; }
 .placeholder { color: #7a7060; font-style: italic; }
 

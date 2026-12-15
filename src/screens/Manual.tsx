@@ -111,15 +111,11 @@ function ManualDocument({ game, onClose }: { game: GameCode; onClose(): void }) 
             <p>ÉTAT-MAJOR DU DÉMINAGE — SECTION D</p>
             <h1>Manuel de terrain</h1>
             <p>
-              Neutralisation des engins piégés · Édition <s>1973</s> 1974 · Réf. {game.code}
+              Neutralisation des engins piégés · Édition 1974 · Réf. {game.code}
             </p>
             <p className="copy-no">Exemplaire n° {copyNumber(game.code)} / 40</p>
             <Stamp className="stamp-cover">CONFIDENTIEL</Stamp>
-            <Stamp className="stamp-date" tone="blue">
-              REÇU · 12 MARS 1974
-            </Stamp>
           </header>
-          <p className="pencil pencil-corner">ex. de L. — ne sort pas du bunker</p>
 
           <section id="identification">
             <h2>1. Identification de la caisse</h2>
