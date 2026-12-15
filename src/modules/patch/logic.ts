@@ -153,9 +153,10 @@ export const patchLogic: ModuleLogic<PatchRules, PatchState, PatchAction> = {
         const key = action.row;
         const occupant = state.cords.findIndex((c) => c[key] === action.index);
         if (state.held === null) {
-          // Clicking a plugged jack with empty hands unplugs that cord.
+          // Clicking a plugged jack with empty hands pulls out that plug only; the cord's other end
+          // stays where it is.
           if (occupant < 0) return { state, result: "ok" };
-          const cords = state.cords.map((c, i) => (i === occupant ? { o: null, d: null } : c));
+          const cords = state.cords.map((c, i) => (i === occupant ? { ...c, [key]: null } : c));
           return { state: { ...state, cords }, result: "ok" };
         }
         if (occupant >= 0) return { state, result: "ok" }; // jack already taken
