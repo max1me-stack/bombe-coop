@@ -290,3 +290,6 @@ body {
 /* ---------- Manual: figure plates ---------- */
 .figure-plate { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 12px 0; }
 .figure-cell { display: flex; flex-direction: column; align-items: center; border: 1px solid rgba(42, 37, 29, 0.5); padding: 6px 4px; font-weight: bold; }
+.code-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.code-grid table { margin: 0; }
+.code-grid td { padding: 3px 8px; vertical-align: middle; }

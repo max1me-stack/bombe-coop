@@ -3,9 +3,10 @@ import { breakersLogic } from "./breakers/logic";
 import { dialLogic } from "./dial/logic";
 import { patchLogic } from "./patch/logic";
 import { scopeLogic } from "./scope/logic";
+import { tapeLogic } from "./tape/logic";
 
 /** Every implemented module, pure logic only (usable by core and tests). */
-export const MODULE_LOGICS: readonly AnyModuleLogic[] = [dialLogic, patchLogic, breakersLogic, scopeLogic];
+export const MODULE_LOGICS: readonly AnyModuleLogic[] = [dialLogic, patchLogic, breakersLogic, scopeLogic, tapeLogic];
 
 export function getLogic(id: string): AnyModuleLogic {
   const m = MODULE_LOGICS.find((x) => x.id === id);

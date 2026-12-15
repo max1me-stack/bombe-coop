@@ -162,3 +162,30 @@ export function ScopeSchematic({ n }: { n: string }) {
     </Figure>
   );
 }
+
+export function TapeSchematic({ n }: { n: string }) {
+  return (
+    <Figure n={n} caption="Lecteur de bande perforée, vue de face" legend="A fenêtre de lecture (une rangée, flèche ▲ ou ▼) · B manivelle · C touches de canal 1 à 5 · D touche PERFORER · E sortie de la bande perforée">
+      <Plate>
+        <rect x="40" y="34" width="150" height="40" />
+        <rect x="46" y="40" width="138" height="28" strokeDasharray="3 2" />
+        {[60, 78, 108, 126, 144].map((x, i) => (
+          <circle key={x} cx={x} cy="54" r="6" fill={i % 2 ? "none" : "currentColor"} />
+        ))}
+        <circle cx="93" cy="54" r="2" fill="currentColor" />
+        <circle cx="232" cy="54" r="16" />
+        <path d="M232 54 L232 38" strokeWidth="3" />
+        {[50, 78, 106, 134, 162].map((x) => (
+          <rect key={x} x={x} y="110" width="22" height="20" rx="2" />
+        ))}
+        <rect x="204" y="110" width="44" height="20" rx="2" />
+        <rect x="44" y="150" width="150" height="8" />
+      </Plate>
+      <Callout x1={40} y1={54} x2={14} y2={54} l="A" />
+      <Callout x1={248} y1={54} x2={290} y2={54} l="B" />
+      <Callout x1={61} y1={130} x2={30} y2={150} l="C" />
+      <Callout x1={248} y1={120} x2={290} y2={120} l="D" />
+      <Callout x1={194} y1={154} x2={290} y2={170} l="E" />
+    </Figure>
+  );
+}
