@@ -122,9 +122,9 @@ function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1 }: { fr
     const free = exitTo === 0; // a free cord just falls over the edge
     const sag = free ? 0 : hang * (0.5 + rng.next() * 1.3);
     const bulge = free ? 0.002 : 0.012 + rng.next() * 0.035;
-    const wander = 0.008 + rng.next() * 0.014;
+    const wander = free ? 0.001 : 0.008 + rng.next() * 0.014;
     const lean = (rng.next() - 0.5) * 0.6; // where along the cord the belly sits
-    const n = 6;
+    const n = free ? 3 : 6; // a short free tail has no room for bends
     const span = Math.min(1, a1.distanceTo(b1) / 0.12);
     const side = new THREE.Vector3().subVectors(b1, a1).cross(new THREE.Vector3(0, 0, 1)).normalize();
     for (let i = 1; i < n; i++) {
@@ -137,7 +137,7 @@ function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1 }: { fr
       const w = (rng.next() - 0.5) * wander * bell * (0.4 + span);
       if (side.lengthSq() > 0) p.addScaledVector(side, w);
       else p.x += w;
-      p.z += (rng.next() - 0.5) * 0.008 * bell;
+      p.z += (rng.next() - 0.5) * (free ? 0 : 0.008) * bell;
       pts.push(p);
     }
     pts.push(b1, b);

@@ -1,5 +1,5 @@
 import { RoundedBox } from "@react-three/drei";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { Rng } from "../core/rng";
 import { erode, makeCanvasTexture, MONO_FONT, stampText, STENCIL_FONT } from "./textures";
@@ -10,97 +10,34 @@ import { RCyl, Worn } from "./wear";
  * Lamps show ✕ when lit and a hollow ○ when not: the state never depends on colour alone.
  */
 
-const TUBE_R = 0.0165;
-const TUBE_H = 0.056;
-const TUBE_PITCH = 0.044;
 const HOUSING = { w: 0.232, h: 0.118, d: 0.03, y: 0.03 };
 const LAMP_Y = -0.082;
 
-/** Glowing digit with the faint unlit cathodes stacked behind it, as in a real tube. */
-const digitCache = new Map<string, THREE.CanvasTexture>();
-function digitTexture(d: string): THREE.CanvasTexture {
-  let t = digitCache.get(d);
-  if (t) return t;
-  t = makeCanvasTexture(128, 200, (ctx) => {
-    ctx.clearRect(0, 0, 128, 200);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = `150px ${MONO_FONT}`;
-    // Unlit cathodes: thin dark-copper wire shapes.
-    ctx.strokeStyle = "rgba(120,80,50,0.35)";
-    ctx.lineWidth = 2;
-    for (const ghost of ["8", "0", "3"]) ctx.strokeText(ghost, 64, 104);
-    // Lit cathode: a hot core and an orange glow around it.
-    ctx.lineWidth = 7;
-    ctx.lineJoin = "round";
-    ctx.shadowColor = "rgba(255,110,20,1)";
-    ctx.shadowBlur = 22;
-    ctx.strokeStyle = "rgba(255,140,40,0.95)";
-    ctx.strokeText(d, 64, 104);
-    ctx.shadowBlur = 8;
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(255,225,170,1)";
-    ctx.strokeText(d, 64, 104);
-    // Hexagonal anode mesh in front.
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = "rgba(40,30,25,0.45)";
-    ctx.lineWidth = 1;
-    const s = 9;
-    for (let y = 0; y < 200; y += s * 0.87) {
-      for (let x = (Math.round(y / (s * 0.87)) % 2) * (s / 2); x < 128; x += s) {
-        ctx.beginPath();
-        ctx.arc(x, y, s / 2, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-  });
-  digitCache.set(d, t);
-  return t;
-}
-
-function Tube({ x, digit }: { x: number; digit: string }) {
-  const tex = digitTexture(digit);
-  return (
-    <group position={[x, HOUSING.y - 0.004, 0.026]}>
-      {/* Glass envelope with a domed top and the sealed exhaust tip */}
-      <mesh>
-        <cylinderGeometry args={[TUBE_R, TUBE_R, TUBE_H, 32, 1, true]} />
-        <meshPhysicalMaterial color="#e8eef0" transparent opacity={0.16} roughness={0.05} clearcoat={1} side={THREE.DoubleSide} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, TUBE_H / 2, 0]}>
-        <sphereGeometry args={[TUBE_R, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshPhysicalMaterial color="#e8eef0" transparent opacity={0.18} roughness={0.05} clearcoat={1} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, TUBE_H / 2 + TUBE_R + 0.002, 0]}>
-        <coneGeometry args={[0.0025, 0.006, 12]} />
-        <meshPhysicalMaterial color="#d9e2e4" transparent opacity={0.35} roughness={0.1} depthWrite={false} />
-      </mesh>
-      {/* Digit, facing out */}
-      <mesh position={[0, 0.003, 0.002]}>
-        <planeGeometry args={[0.026, 0.042]} />
-        <meshBasicMaterial map={tex} transparent toneMapped={false} depthWrite={false} />
-      </mesh>
-      {/* Black bakelite socket */}
-      <mesh position={[0, -TUBE_H / 2 - 0.002, 0]}>
-        <RCyl args={[TUBE_R + 0.0015, TUBE_R + 0.002, 0.008, 0.0015, 32]} />
-        <Worn kind="plastic" color="#141414" seed={`socket${x}`} roughness={0.4} />
-      </mesh>
-    </group>
-  );
-}
-
-/** Two neon dots for the colon. */
-function Colon({ x }: { x: number }) {
-  return (
-    <group position={[x, HOUSING.y + 0.004, 0.022]}>
-      {[-1, 1].map((k) => (
-        <mesh key={k} position={[0, k * 0.012, 0]}>
-          <sphereGeometry args={[0.0028, 16, 12]} />
-          <meshBasicMaterial color="#ffae4a" toneMapped={false} />
-        </mesh>
-      ))}
-    </group>
-  );
+/**
+ * Lit counter face: orange digits on a dark glass panel, with the unlit "88:88" segments faintly visible
+ * behind them, as on a real illuminated timer readout.
+ */
+function drawReadout(ctx: CanvasRenderingContext2D, time: string) {
+  const w = 512;
+  const h = 224;
+  ctx.fillStyle = "#0b0908";
+  ctx.fillRect(0, 0, w, h);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `bold 170px ${MONO_FONT}`;
+  ctx.fillStyle = "rgba(255,140,40,0.07)";
+  ctx.fillText("88:88", w / 2, h / 2 + 8);
+  ctx.shadowColor = "rgba(255,110,20,0.95)";
+  ctx.shadowBlur = 26;
+  ctx.fillStyle = "#ff9a33";
+  ctx.fillText(time, w / 2, h / 2 + 8);
+  ctx.shadowBlur = 6;
+  ctx.fillStyle = "#ffd29a";
+  ctx.fillText(time, w / 2, h / 2 + 8);
+  ctx.shadowBlur = 0;
+  // Fine horizontal scan of the diffuser.
+  ctx.fillStyle = "rgba(0,0,0,0.18)";
+  for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
 }
 
 /** Stamped aluminium tag, riveted. */
@@ -234,18 +171,19 @@ function legendTexture() {
 export function Timer({ timeText, strikes, maxStrikes }: { timeText: string; strikes: number; maxStrikes: number }) {
   const glass = useMemo(windowTexture, []);
   const legend = useMemo(legendTexture, []);
-  const chars = [...timeText];
-  const xs: number[] = [];
-  {
-    // 4 tubes + a narrow colon gap.
-    const widths = chars.map((ch) => (ch === ":" ? TUBE_PITCH * 0.45 : TUBE_PITCH));
-    const total = widths.reduce((a, b) => a + b, 0);
-    let x = -total / 2;
-    for (const w of widths) {
-      xs.push(x + w / 2);
-      x += w;
-    }
-  }
+  const readout = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 224;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return { ctx: c.getContext("2d"), tex };
+  }, []);
+  useEffect(() => {
+    if (!readout.ctx) return;
+    drawReadout(readout.ctx, timeText);
+    readout.tex.needsUpdate = true;
+  }, [readout, timeText]);
   const lampGap = 0.034;
   const lampStart = -((maxStrikes - 1) * lampGap) / 2 + 0.03;
   const { w, h, d, y } = HOUSING;
@@ -269,7 +207,11 @@ export function Timer({ timeText, strikes, maxStrikes }: { timeText: string; str
         <meshStandardMaterial color="#0d0c0b" roughness={0.95} />
       </mesh>
       <pointLight color="#ff8a2a" intensity={0.12} distance={0.16} decay={2} position={[0, y, 0.03]} />
-      {chars.map((ch, i) => (ch === ":" ? <Colon key={i} x={xs[i] ?? 0} /> : <Tube key={i} x={xs[i] ?? 0} digit={ch} />))}
+      {/* Readout set 1 cm back inside the box */}
+      <mesh position={[0, y, 0.02]}>
+        <planeGeometry args={[w - t * 2 - 0.012, h - t * 2 - 0.012]} />
+        <meshBasicMaterial map={readout.tex} toneMapped={false} />
+      </mesh>
       {/* Smoked glass window */}
       <mesh position={[0, y, 0.01 + d - 0.001]}>
         <planeGeometry args={[w - t * 2, h - t * 2]} />

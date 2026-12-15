@@ -45,7 +45,9 @@ function makeStatusTexture(solved: boolean): THREE.CanvasTexture {
       ctx.lineTo(54, 90);
       ctx.lineTo(100, 38);
     } else {
-      ctx.arc(64, 64, 36, 0, Math.PI * 2);
+      // Thin ring well inside the lens: reads as "not yet", not as a zero.
+      ctx.lineWidth = 6;
+      ctx.arc(64, 64, 24, 0, Math.PI * 2);
     }
     ctx.stroke();
   });
