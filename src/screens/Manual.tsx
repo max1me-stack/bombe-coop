@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Rng } from "../core/rng";
 import { grungeMask, paperTexture } from "../manual/paper";
+import { ExpertBar } from "../net/ExpertBar";
 import { FACTORIES, MATRICULE_VOWELS, MAX_CELLS, MAX_SEALS, YEAR_MAX, YEAR_MIN } from "../core/bomb";
 import { parseCode } from "../core/seed";
 import { moduleRules } from "../core/bomb";
@@ -106,6 +107,7 @@ function ManualDocument({ game, onClose }: { game: GameCode; onClose(): void }) 
       </nav>
 
       <div className="sheets" style={{ ["--paper-tex" as string]: `url(${paperTexture()})`, ["--grunge" as string]: `url(${grungeMask()})` }}>
+        <ExpertBar code={game.code} />
         <Sheet page={1} total={total} code={game.code}>
           <header className="paper-header">
             <p>ÉTAT-MAJOR DU DÉMINAGE — SECTION D</p>

@@ -213,7 +213,27 @@ body {
 .schematic figcaption { font-size: 12px; margin-top: 4px; letter-spacing: 0.04em; }
 .schematic .legend { font-size: 11px; opacity: 0.85; }
 
+/* ---------- Online link ---------- */
+.link-line { margin: 6px 0 0; }
+.link-badge { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.link-connected { color: var(--text); }
+.expert-bar {
+  position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px;
+  margin: -32px 0 32px; padding: 10px 24px; background: rgba(24, 21, 17, 0.96); border-bottom: 1px solid #3c342a;
+  font-family: var(--mono); font-size: 15px; color: var(--text); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.eb-timer {
+  font-size: 30px; font-weight: bold; letter-spacing: 0.12em; color: #ffa133; text-shadow: 0 0 10px rgba(255, 122, 0, 0.6);
+  background: #120c06; padding: 2px 12px; border: 1px solid #3a2a18; border-radius: 3px; min-width: 5.2em; text-align: center;
+}
+.eb-item em { color: var(--accent); font-style: normal; }
+.eb-end { letter-spacing: 0.1em; }
+.status-exploded .eb-end { color: #ff9b86; }
+.status-defused .eb-end { color: #9fd48f; }
+.eb-link { margin-left: auto; }
+
 @media print {
+  .expert-bar { display: none; }
   .manual-screen { display: block; background: none; }
   .manual-toc { display: none; }
   .sheets { padding: 0; }

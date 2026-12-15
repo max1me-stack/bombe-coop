@@ -1,4 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { LinkBadge } from "../net/LinkBadge";
+import { defuserLine } from "../net/peer";
+import { idleSnapshot } from "../net/protocol";
+import { useDefuserLink } from "../net/useDefuserLink";
 import { generateBomb } from "../core/bomb";
 import { DIFFICULTIES } from "../core/difficulty";
 import { generateCode } from "../core/seed";
@@ -13,6 +17,13 @@ export function DefuserSetup({ onBack, onStart }: { onBack(): void; onStart(bomb
   // A new code whenever the settings change (or on "Autre code").
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const game = useMemo(() => generateCode(difficulty, fixedManual), [difficulty, fixedManual, reroll]);
+
+  // The line opens as soon as the code is shown, so the Expert can connect before the countdown.
+  const link = useDefuserLink();
+  useEffect(() => {
+    defuserLine.open(game.code);
+    defuserLine.send((seq) => idleSnapshot(game.code, seq, game.difficulty, "waiting"));
+  }, [game]);
 
   return (
     <main className="menu">
@@ -44,6 +55,9 @@ export function DefuserSetup({ onBack, onStart }: { onBack(): void; onStart(bomb
           {game.code}
         </div>
         <p className="hint">L'Expert ouvre « Je suis l'Expert » et saisit ce code. Lancez quand il est prêt.</p>
+        <p className="link-line">
+          <LinkBadge state={link} role="defuser" />
+        </p>
 
         <div className="menu-actions row">
           <button className="btn" onClick={onBack}>

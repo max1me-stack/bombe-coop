@@ -7,6 +7,10 @@ import { getLogic } from "../modules/logicRegistry";
 import { BombScene } from "../three/BombScene";
 import { EXPLOSION_S } from "../three/Explosion";
 import { playExplosion } from "../audio/sfx";
+import { LinkBadge } from "../net/LinkBadge";
+import { defuserLine } from "../net/peer";
+import { snapshotOf } from "../net/protocol";
+import { useDefuserLink } from "../net/useDefuserLink";
 
 const END_DELAY_MS = 1200;
 /** After a loss, let the blast play out before the end screen. */
@@ -30,6 +34,14 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
   }, []);
   const gameRef = useRef(game);
   gameRef.current = game;
+
+  // Online sync: the Expert gets a fresh snapshot at each change and with every heartbeat.
+  const link = useDefuserLink();
+  const code = bomb.game.code;
+  useEffect(() => {
+    defuserLine.open(code);
+    defuserLine.send((seq) => snapshotOf(code, gameRef.current, seq, readyRef.current));
+  }, [code, ready, game.strikes, game.solved.size, game.status]);
 
   /** Module id of each regular module index. */
   const moduleIds = useMemo(() => {
@@ -137,6 +149,8 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
       <header className="hud">
         <span className="hud-code">
           Partie <strong>{bomb.game.code}</strong> · {bomb.game.difficulty.label} · {game.solved.size}/{game.modulesTotal} ✓
+          <br />
+          <LinkBadge state={link} role="defuser" />
         </span>
         <span className="hud-help">
           Glisser : tourner la caisse · Molette : distance · Clic sur un module : zoomer, puis agir · Clic dans le vide ou Échap : vue d'ensemble
@@ -147,7 +161,14 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
               Vue d'ensemble
             </button>
           )}
-          <button className="btn btn-small" onClick={onQuit}>
+          <button
+            className="btn btn-small"
+            onClick={() => {
+              defuserLine.send((seq) => ({ ...snapshotOf(code, gameRef.current, seq, true), status: "aborted" }));
+              defuserLine.close(800);
+              onQuit();
+            }}
+          >
             Abandonner
           </button>
         </span>

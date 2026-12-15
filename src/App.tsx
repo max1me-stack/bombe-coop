@@ -8,6 +8,7 @@ import { DefuserSetup } from "./screens/DefuserSetup";
 const DefuserBomb = lazy(() => import("./screens/DefuserBomb").then((m) => ({ default: m.DefuserBomb })));
 import { Manual } from "./screens/Manual";
 import { GameOver } from "./screens/GameOver";
+import { defuserLine } from "./net/peer";
 
 type Screen =
   | { name: "home" }
@@ -18,7 +19,10 @@ type Screen =
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "home" });
-  const home = () => setScreen({ name: "home" });
+  const home = () => {
+    defuserLine.close(800); // back home: the Defuser's line closes (no-op for the Expert)
+    setScreen({ name: "home" });
+  };
 
   switch (screen.name) {
     case "home":
