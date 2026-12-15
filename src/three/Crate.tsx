@@ -172,19 +172,28 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
   const corner = s / 2 - 0.016;
 
   // Clicks bubble here from every part of the module: zoom in when not zoomed yet.
+  // Only the slot actually under the pointer counts: a click on the crate's shell or on a module of
+  // the near face must never reach a module on the far side through the crate.
+  const root = useRef<THREE.Group>(null);
+  const firstHitIsMine = (e: ThreeEvent<MouseEvent | PointerEvent>) => {
+    for (let o: THREE.Object3D | null = e.intersections[0]?.object ?? null; o; o = o.parent) if (o === root.current) return true;
+    return false;
+  };
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
-    if (!selectable || active || e.delta > 4) return; // ignore drags (rotating the crate)
+    if (!firstHitIsMine(e)) return;
     e.stopPropagation();
+    if (!selectable || active || e.delta > 4) return; // ignore drags (rotating the crate)
     props.onSelectSlot(slot);
   };
 
   return (
     <group
+      ref={root}
       position={pos}
       rotation={[0, rotY, 0]}
       onClick={handleClick}
       onPointerOver={(e) => {
-        if (!selectable || active) return;
+        if (!selectable || active || !firstHitIsMine(e)) return;
         e.stopPropagation();
         document.body.style.cursor = "zoom-in";
       }}
@@ -437,7 +446,8 @@ export function Crate(props: CrateProps) {
   });
   return (
     <group ref={root}>
-      <RoundedBox args={[CRATE.w, CRATE.h, CRATE.d]} radius={0.018} smoothness={4} castShadow receiveShadow>
+      {/* The shell takes part in picking (handler that does nothing), so it hides the slots behind it. */}
+      <RoundedBox args={[CRATE.w, CRATE.h, CRATE.d]} radius={0.018} smoothness={4} castShadow receiveShadow onClick={(e) => e.stopPropagation()}>
         <meshStandardMaterial map={paint.map} roughnessMap={paint.roughnessMap} metalness={0.55} roughness={1} />
       </RoundedBox>
       <Rivets />

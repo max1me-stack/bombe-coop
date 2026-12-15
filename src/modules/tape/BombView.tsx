@@ -317,7 +317,7 @@ export function TapeBombView({ state, onAction, active }: BombViewProps<TapeStat
   return (
     <group>
       <TapeWindow rows={state.rows} cursor={state.cursor} reversed={state.reversed} />
-      <mesh position={[WIN.x, WIN.y + 0.045, 0.0006]}>
+      <mesh position={[WIN.x, WIN.y + 0.053, 0.0006]}>
         <planeGeometry args={[0.06, 0.015]} />
         <meshStandardMaterial map={slotLabel} transparent roughness={0.85} />
       </mesh>

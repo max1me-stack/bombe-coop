@@ -78,21 +78,19 @@ function CameraRig({ bomb, selected, viewToken }: { bomb: Bomb; selected: string
     const { pos, normal } = slotPlacement(slot.face, slot.position);
     // Close-up: get near the module, but only from in front of its face.
     c.normalizeRotations();
-    const facing = normal[2] < 0 ? Math.PI : 0;
+    // Turn round the crate the short way: pick, among the equivalent angles, the one nearest the camera's.
+    const nearest = (a: number) => a + 2 * Math.PI * Math.round((c.azimuthAngle - a) / (2 * Math.PI));
+    const facing = nearest(normal[2] < 0 ? Math.PI : 0);
     c.minDistance = ZOOM_MIN_DISTANCE;
     c.minAzimuthAngle = facing - ZOOM_MAX_SWING;
     c.maxAzimuthAngle = facing + ZOOM_MAX_SWING;
     // Slightly from above and to the right: reliefs (wells, slots, levers) read better than dead-on.
     const side = 0.07;
-    void c.setLookAt(
-      pos[0] + normal[0] * ZOOM_DISTANCE + normal[2] * side,
-      pos[1] + normal[1] * ZOOM_DISTANCE + 0.09,
-      pos[2] + normal[2] * ZOOM_DISTANCE - normal[0] * side,
-      pos[0],
-      pos[1],
-      pos[2],
-      true,
-    );
+    const off = [normal[0] * ZOOM_DISTANCE + normal[2] * side, normal[1] * ZOOM_DISTANCE + 0.09, normal[2] * ZOOM_DISTANCE - normal[0] * side];
+    const radius = Math.hypot(off[0]!, off[1]!, off[2]!);
+    void c.setTarget(pos[0], pos[1], pos[2], true);
+    void c.rotateTo(nearest(Math.atan2(off[0]!, off[2]!)), Math.acos(off[1]! / radius), true);
+    void c.dollyTo(radius, true);
     // viewToken: re-run even when `selected` is unchanged (e.g. Échap while already in overview).
   }, [bomb, selected, viewToken]);
   return (

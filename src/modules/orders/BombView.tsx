@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { playPaper, playStamp } from "../../audio/sfx";
 import { MONO_FONT, fitText, makeCanvasTexture } from "../../three/textures";
+import { Rng } from "../../core/rng";
 import { RCyl, Screw, Worn } from "../../three/wear";
 import { ease, frameStep, hoverProps, onPart, type BombViewProps } from "../view";
 import { MONTHS, type Order, type OrdersAction, type OrdersState, type Verdict } from "./logic";
@@ -143,21 +144,90 @@ function labelTexture(word: string) {
   });
 }
 
-/** Varnished wood grain for the stamp handles (drawn, no texture file). */
-let woodTex: THREE.CanvasTexture | null = null;
-function wood() {
-  return (woodTex ??= makeCanvasTexture(256, 256, (ctx) => {
-    ctx.fillStyle = "#a57448";
-    ctx.fillRect(0, 0, 256, 256);
-    for (let x = 0; x < 256; x += 2) {
-      const v = Math.sin(x * 0.11) * 0.5 + Math.sin(x * 0.037 + 1.3) * 0.5;
-      ctx.fillStyle = `rgba(${v > 0 ? "60,35,18" : "160,115,70"},${Math.abs(v) * 0.35})`;
-      ctx.fillRect(x, 0, 2, 256);
-    }
-  }));
+/**
+ * Varnished beech for the stamps, drawn once: colour bands of the growth rings, fine wavy grain
+ * lines, open pores, and a matching relief map so the grain catches the light.
+ */
+interface WoodMaps {
+  map: THREE.CanvasTexture;
+  bump: THREE.CanvasTexture;
 }
-function Wood({ shade = "#ffffff" }: { shade?: string }) {
-  return <meshStandardMaterial map={wood()} color={shade} roughness={0.45} />;
+let woodMaps: WoodMaps | null = null;
+function wood(): WoodMaps {
+  if (woodMaps) return woodMaps;
+  const S = 512;
+  const rng = new Rng("stamp-wood");
+  // Grain lines shared by the colour and the relief, so both line up.
+  const lines = Array.from({ length: 170 }, () => ({
+    x: rng.next() * S,
+    a: 2 + rng.next() * 7,
+    f: 0.006 + rng.next() * 0.012,
+    ph: rng.next() * Math.PI * 2,
+    w: 0.6 + rng.next() * 1.6,
+    dark: 0.18 + rng.next() * 0.4,
+  }));
+  const pores = Array.from({ length: 900 }, () => ({ x: rng.next() * S, y: rng.next() * S, l: 2 + rng.next() * 7 }));
+  const wave = (l: (typeof lines)[number], y: number) => l.x + l.a * Math.sin(y * l.f + l.ph) + 3 * Math.sin(y * 0.004 + l.x * 0.01);
+  const drawLines = (ctx: CanvasRenderingContext2D, rgb: string, k: number) => {
+    for (const l of lines) {
+      ctx.strokeStyle = `rgba(${rgb},${l.dark * k})`;
+      ctx.lineWidth = l.w;
+      ctx.beginPath();
+      for (let y = 0; y <= S; y += 8) {
+        const x = wave(l, y);
+        if (y === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  };
+  const map = makeCanvasTexture(S, S, (ctx) => {
+    // Growth-ring bands: wide, soft, alternating light and darker wood.
+    for (let x = 0; x < S; x++) {
+      const v = 0.5 + 0.3 * Math.sin(x * 0.045) + 0.2 * Math.sin(x * 0.013 + 1.7);
+      const r = Math.round(150 + v * 42);
+      const g = Math.round(98 + v * 32);
+      const b = Math.round(55 + v * 20);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x, 0, 1, S);
+    }
+    drawLines(ctx, "72,40,16", 1);
+    ctx.fillStyle = "rgba(55,30,12,0.45)";
+    for (const p of pores) ctx.fillRect(p.x, p.y, 1, p.l);
+    // Handling wear: lighter, polished patches.
+    const g = ctx.createRadialGradient(S * 0.5, S * 0.45, 10, S * 0.5, S * 0.45, S * 0.6);
+    g.addColorStop(0, "rgba(255,225,180,0.10)");
+    g.addColorStop(1, "rgba(40,20,5,0.12)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, S, S);
+  });
+  const bump = makeCanvasTexture(S, S, (ctx) => {
+    ctx.fillStyle = "#808080";
+    ctx.fillRect(0, 0, S, S);
+    drawLines(ctx, "0,0,0", 0.9);
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
+    for (const p of pores) ctx.fillRect(p.x, p.y, 1, p.l);
+  });
+  bump.colorSpace = THREE.NoColorSpace;
+  return (woodMaps = { map, bump });
+}
+/** Same wood with the grain running across (for the block: grain along its length). */
+let woodAcross: WoodMaps | null = null;
+function turned(): WoodMaps {
+  if (woodAcross) return woodAcross;
+  const w = wood();
+  const turn = (t: THREE.CanvasTexture) => {
+    const c = t.clone();
+    c.center.set(0.5, 0.5);
+    c.rotation = Math.PI / 2;
+    c.needsUpdate = true;
+    return c;
+  };
+  return (woodAcross = { map: turn(w.map), bump: turn(w.bump) });
+}
+function Wood({ shade = "#ffffff", across = false }: { shade?: string; across?: boolean }) {
+  const w = across ? turned() : wood();
+  return <meshPhysicalMaterial map={w.map} bumpMap={w.bump} bumpScale={0.6} color={shade} roughness={0.5} clearcoat={0.6} clearcoatRoughness={0.35} />;
 }
 
 interface StampMove {
@@ -192,7 +262,7 @@ function Stamp({ verdict, move, active, onPick }: { verdict: Verdict; move: Reac
         <meshStandardMaterial color="#2a2826" roughness={0.9} />
       </mesh>
       <RoundedBox args={[0.064, 0.056, 0.012]} radius={0.0025} smoothness={2} position={[0, 0, 0.01]}>
-        <Wood />
+        <Wood across />
       </RoundedBox>
       <mesh position={[0, 0.0175, 0.0161]}>
         <planeGeometry args={[0.058, 0.0145]} />
