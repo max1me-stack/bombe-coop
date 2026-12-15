@@ -98,7 +98,8 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
 
   // Hatched red flash on each strike.
   useEffect(() => {
-    if (game.strikes > prevStrikes.current) setFlash((n) => n + 1);
+    // The strike that sets the bomb off gets the blast, not the red flash on top of it.
+    if (game.strikes > prevStrikes.current && game.status !== "exploded") setFlash((n) => n + 1);
     prevStrikes.current = game.strikes;
   }, [game.strikes]);
 
@@ -108,6 +109,7 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
     if (game.status !== "exploded" || boomed.current) return;
     boomed.current = true;
     playExplosion();
+    setSelected(null); // back to the overview, to see the blast come out of the crate
   }, [game.status]);
 
   useEffect(() => {
@@ -149,14 +151,6 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
         <span>Mise sous tension…</span>
       </div>
       {flash > 0 && <div key={flash} className="strike-flash" aria-hidden />}
-      {game.status === "exploded" && (
-        // Full-screen blast over everything: flash, fireball, then the smoke fills the screen before the end menu.
-        <div className="blast" aria-hidden style={{ ["--blast-ms" as string]: `${EXPLODED_DELAY_MS}ms` }}>
-          <div className="blast-fire" />
-          <div className="blast-flash" />
-          <div className="blast-smoke" />
-        </div>
-      )}
       {game.status !== "running" && (
         <div className={`end-banner ${game.status}`}>{game.status === "defused" ? "✓ DÉSAMORCÉE" : "✕ EXPLOSION"}</div>
       )}

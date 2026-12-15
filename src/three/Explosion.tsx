@@ -6,12 +6,25 @@ import { makeCanvasTexture } from "./textures";
 import { CRATE } from "./layout";
 
 /** How long the blast lasts, in seconds. */
-export const EXPLOSION_S = 1.7;
+export const EXPLOSION_S = 2.2;
 
-const FIRE = 320;
-const SMOKE = 200;
+const FIRE = 420;
+const SMOKE = 420;
 
-/** Soft round puff used by both the flames and the dust. */
+/** Dense billow for the smoke: opaque core, so a few puffs are enough to hide what is behind. */
+function smokeTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture(64, 64, (ctx) => {
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.45, "rgba(255,255,255,0.85)");
+    g.addColorStop(0.8, "rgba(255,255,255,0.3)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+  });
+}
+
+/** Soft round puff used by the flames. */
 function puffTexture(): THREE.CanvasTexture {
   return makeCanvasTexture(64, 64, (ctx) => {
     const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -62,11 +75,14 @@ function cloud(n: number, seed: string, speed: number, maxDelay: number): Cloud 
 /** Flames and dust bursting out of the crate, plus a flash. Mounted when the bomb goes off. */
 export function Explosion() {
   const tex = useMemo(puffTexture, []);
-  const fire = useMemo(() => cloud(FIRE, "fire", 2.6, 0.25), []);
-  const smoke = useMemo(() => cloud(SMOKE, "smoke", 1.1, 0.5), []);
+  const smokeTex = useMemo(smokeTexture, []);
+  const fire = useMemo(() => cloud(FIRE, "fire", 3, 0.2), []);
+  const smoke = useMemo(() => cloud(SMOKE, "smoke", 1.3, 0.45), []);
   const fireMat = useRef<THREE.PointsMaterial>(null);
   const smokeMat = useRef<THREE.PointsMaterial>(null);
   const flash = useRef<THREE.PointLight>(null);
+  const ball = useRef<THREE.Mesh>(null);
+  const ballMat = useRef<THREE.MeshBasicMaterial>(null);
   const t0 = useRef<number | null>(null);
 
   useFrame(({ clock }) => {
@@ -90,30 +106,44 @@ export function Explosion() {
       col.needsUpdate = true;
     };
     // Fire: white-yellow core, orange, then dark red embers that fade out (additive: black = invisible).
-    step(fire, 3.2, 0.9, (a, o) => {
+    step(fire, 2.2, 1.2, (a, o) => {
       if (a < 0) return o.splice(0, 3, 0, 0, 0);
-      const k = 0.55 * (1 - a) ** 1.5;
+      const k = 1.0 * (1 - a) ** 1.5;
       o.splice(0, 3, 1.6 * k, (1.1 - a * 0.9) * k, Math.max(0, 0.5 - a) * k);
     });
-    // Dust and smoke: grey-brown, darkening as it spreads.
-    step(smoke, 1.6, EXPLOSION_S, (a, o) => {
-      const v = a < 0 ? 0 : 0.32 - a * 0.18;
-      o.splice(0, 3, v, v * 0.95, v * 0.88);
+    // Dust and smoke: lit orange by the fire at first, then grey-brown, darkening as it spreads.
+    step(smoke, 1.1, EXPLOSION_S, (a, o) => {
+      if (a < 0) return o.splice(0, 3, 0, 0, 0);
+      const glow = Math.max(0, 0.25 - a) * 2.4;
+      const v = 0.09 - a * 0.07; // linear colour: ~0.33 then near black on screen
+      o.splice(0, 3, v + glow * 0.9, v * 0.95 + glow * 0.4, v * 0.88 + glow * 0.1);
+      return;
     });
     const p = Math.min(1, t / EXPLOSION_S);
-    if (fireMat.current) fireMat.current.size = 0.6 + p * 1.4;
+    if (fireMat.current) fireMat.current.size = 0.5 + Math.min(1, t / 0.9) * 1.3;
+    // The smoke keeps swelling until it fills the view, just before the report screen.
     if (smokeMat.current) {
-      smokeMat.current.size = 1 + p * 2.4;
-      smokeMat.current.opacity = Math.min(1, t * 6) * (1 - p) * 0.85;
+      smokeMat.current.size = 0.8 + p ** 1.2 * 9;
+      smokeMat.current.opacity = Math.min(1, t * 4);
     }
-    if (flash.current) flash.current.intensity = 140 * Math.exp(-t * 4);
+    if (flash.current) flash.current.intensity = 400 * Math.exp(-t * 3.5);
+    // Fireball: a white-hot core bursting out of the crate in the first few tenths of a second.
+    if (ball.current && ballMat.current) {
+      const b = Math.min(1, t / 0.45);
+      ball.current.scale.setScalar(0.15 + (1 - (1 - b) ** 3) * 0.9);
+      ballMat.current.opacity = (1 - b) ** 1.5;
+    }
   });
 
   return (
     <group>
-      <pointLight ref={flash} color="#ffb060" distance={6} decay={2} position={[0, 0.2, 0.3]} />
+      <pointLight ref={flash} color="#ffb060" distance={8} decay={2} position={[0, 0.2, 0.3]} />
+      <mesh ref={ball} renderOrder={4}>
+        <sphereGeometry args={[1, 32, 20]} />
+        <meshBasicMaterial ref={ballMat} color={[3, 2.2, 1.2]} transparent depthWrite={false} depthTest={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </mesh>
       <points geometry={smoke.geo} renderOrder={2}>
-        <pointsMaterial ref={smokeMat} map={tex} vertexColors transparent depthWrite={false} sizeAttenuation />
+        <pointsMaterial ref={smokeMat} map={smokeTex} vertexColors transparent depthWrite={false} sizeAttenuation />
       </points>
       <points geometry={fire.geo} renderOrder={3}>
         <pointsMaterial ref={fireMat} map={tex} vertexColors transparent depthWrite={false} blending={THREE.AdditiveBlending} sizeAttenuation toneMapped={false} />

@@ -89,18 +89,28 @@ function frameGeometry() {
 }
 
 function TapeWindow({ rows, cursor, reversed }: { rows: Row[]; cursor: number; reversed: boolean }) {
-  const textures = useMemo(() => [...rows.map((r) => rowTexture(r, reversed)), endTexture(reversed)], [rows, reversed]);
-  // Only the row under the window is shown; on each crank step it slides in from below (or above).
-  const strip = useRef<THREE.Group>(null);
-  const shown = useRef(cursor);
-  if (shown.current !== cursor) {
-    const forward = (cursor - shown.current + 6) % 6 === 1;
-    if (strip.current) strip.current.position.y = forward ? -WIN.h * 0.6 : WIN.h * 0.6;
-    shown.current = cursor;
+  // One continuous paper strip (5 rows + the end triangle, looping), scrolled behind the window by
+  // moving the texture: the paper slides but never leaves its frame.
+  const strip = useMemo(() => {
+    const parts = [...rows.map((r) => rowTexture(r, reversed)), endTexture(reversed)];
+    const tex = makeCanvasTexture(512, 160 * parts.length, (ctx) => {
+      parts.forEach((p, i) => ctx.drawImage(p.image as HTMLCanvasElement, 0, i * 160));
+    });
+    parts.forEach((p) => p.dispose());
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 1 / 6);
+    return tex;
+  }, [rows, reversed]);
+  const pos = useRef(cursor);
+  const target = useRef(cursor);
+  const last = useRef(cursor);
+  if (last.current !== cursor) {
+    target.current += ((cursor - last.current + 9) % 6) - 3;
+    last.current = cursor;
   }
   useFrame((_, dt) => {
-    const g = strip.current;
-    if (g) g.position.y += -g.position.y * ease(18, dt);
+    pos.current += (target.current - pos.current) * ease(14, dt);
+    strip.offset.y = 1 - (pos.current + 1) / 6;
   });
   return (
     <group position={[WIN.x, WIN.y, 0]}>
@@ -109,15 +119,10 @@ function TapeWindow({ rows, cursor, reversed }: { rows: Row[]; cursor: number; r
         <planeGeometry args={[WIN.w + 0.01, WIN.h + 0.012]} />
         <meshStandardMaterial color="#0c0b0a" roughness={0.9} />
       </mesh>
-      {/* The strip moves up one row per crank step; only the row in the window is visible (clipped by the frame). */}
-      <group ref={strip}>
-        {textures.map((t, i) => (
-          <mesh key={i} position={[0, 0, 0.002]} visible={i === cursor}>
-            <planeGeometry args={[WIN.w - 0.004, WIN.h]} />
-            <meshStandardMaterial map={t} roughness={0.9} />
-          </mesh>
-        ))}
-      </group>
+      <mesh position={[0, 0, 0.002]}>
+        <planeGeometry args={[WIN.w - 0.004, WIN.h]} />
+        <meshStandardMaterial map={strip} roughness={0.9} />
+      </mesh>
       {/* Frame: one bevelled steel bezel around the window */}
       <mesh geometry={frameGeometry()} position={[0, 0, 0.002]}>
         <Worn kind="metal" color="#2c2e30" seed="tapeframe" />

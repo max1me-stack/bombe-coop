@@ -129,10 +129,9 @@ body {
 }
 .end-banner.defused { color: var(--ok); }
 .end-banner.exploded {
-  z-index: 41; /* above the full-screen blast */
   color: var(--danger); border-style: dashed;
   /* Let the blast be seen before the banner covers it. */
-  opacity: 0; animation: banner-in 0.3s ease-out 1.4s forwards;
+  opacity: 0; animation: banner-in 0.3s ease-out 1.9s forwards;
 }
 @keyframes banner-in { to { opacity: 1; } }
 
@@ -301,36 +300,17 @@ body {
 .month-table tbody tr:nth-child(even) { background: rgba(42, 37, 29, 0.06); }
 .month-table td:first-child { white-space: nowrap; }
 
-/* ---------- Explosion: full-screen blast before the end menu ---------- */
+/* ---------- Explosion: the picture shakes with the blast ---------- */
 .bomb-screen.exploding canvas { animation: blast-shake 0.9s cubic-bezier(0.2, 0.6, 0.3, 1) both; }
 @keyframes blast-shake {
   0% { transform: translate(0, 0) scale(1); }
-  8% { transform: translate(-18px, 12px) scale(1.04); }
-  16% { transform: translate(16px, -14px) scale(1.06); }
-  26% { transform: translate(-12px, -8px) scale(1.07); }
-  38% { transform: translate(9px, 7px) scale(1.08); }
-  55% { transform: translate(-5px, 4px) scale(1.08); }
-  100% { transform: translate(0, 0) scale(1.08); }
+  6% { transform: translate(-14px, 9px); }
+  14% { transform: translate(12px, -10px); }
+  24% { transform: translate(-8px, -6px); }
+  36% { transform: translate(6px, 5px); }
+  55% { transform: translate(-3px, 2px); }
+  100% { transform: translate(0, 0); }
 }
-.blast { position: absolute; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
-.blast > div { position: absolute; inset: 0; }
-.blast-flash { background: #fffbe8; animation: blast-flash 0.6s ease-out both; }
-@keyframes blast-flash { 0% { opacity: 0; } 6% { opacity: 1; } 100% { opacity: 0; } }
-.blast-fire {
-  background: radial-gradient(circle at 50% 55%, #fff6c8 0%, #ffc14d 18%, #ff7a1a 38%, #a8260a 60%, rgba(40, 8, 0, 0.95) 80%, #120400 100%);
-  animation: blast-fire calc(var(--blast-ms) * 0.7) cubic-bezier(0.15, 0.7, 0.3, 1) both;
-}
-@keyframes blast-fire {
-  0% { opacity: 0; transform: scale(0.15); }
-  10% { opacity: 1; }
-  55% { opacity: 1; transform: scale(1.8); }
-  100% { opacity: 1; transform: scale(2.6); }
-}
-.blast-smoke {
-  background: radial-gradient(circle at 50% 50%, #2a221d 0%, #0d0a08 70%, #050403 100%);
-  animation: blast-smoke var(--blast-ms) ease-in both;
-}
-@keyframes blast-smoke { 0%, 30% { opacity: 0; } 75%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .bomb-screen.exploding canvas { animation: none; }
 }

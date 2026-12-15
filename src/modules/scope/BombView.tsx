@@ -128,17 +128,17 @@ function knobDialTexture() {
     ctx.fill();
     ctx.fillStyle = "#e6e1d2";
     ctx.strokeStyle = "#e6e1d2";
-    ctx.font = `bold 34px ${MONO_FONT}`;
+    ctx.font = `bold 30px ${MONO_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     for (let n = 1; n <= POSITIONS; n++) {
       // Canvas y points down: angle measured from the top, clockwise.
       const a = -knobAngle(n) - Math.PI / 2;
-      ctx.fillText(String(n), 128 + Math.cos(a) * 100, 128 + Math.sin(a) * 100);
-      ctx.lineWidth = 4;
+      ctx.fillText(String(n), 128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108);
+      ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(128 + Math.cos(a) * 66, 128 + Math.sin(a) * 66);
-      ctx.lineTo(128 + Math.cos(a) * 80, 128 + Math.sin(a) * 80);
+      ctx.lineTo(128 + Math.cos(a) * 90, 128 + Math.sin(a) * 90);
       ctx.stroke();
     }
   });
