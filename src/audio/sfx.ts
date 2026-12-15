@@ -150,7 +150,7 @@ export function playExplosion() {
   if (!a) return;
   const t = a.currentTime + 0.01;
   // Crack.
-  burst(a, t, { freq: 3000, q: 0.7, dur: 0.35, gain: 1.6, type: "highpass" });
+  burst(a, t, { freq: 3000, q: 0.7, dur: 0.2, gain: 1.6, type: "highpass" });
   // Boom and rumble: its own 5 s of noise (no loop, so nothing audibly repeats), through a lowpass
   // that closes as the blast fades.
   const len = Math.floor(a.sampleRate * 5);
@@ -174,7 +174,7 @@ export function playExplosion() {
   const g = a.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(3, t + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.7, t + 1.2);
+  // One smooth decay: no second swell that could read as a repeat.
   g.gain.exponentialRampToValueAtTime(0.0001, t + 4.8);
   // Compressor then makeup gain: loud without clipping.
   const comp = a.createDynamicsCompressor();
@@ -184,7 +184,5 @@ export function playExplosion() {
   src.start(t);
   src.stop(t + 5);
   tone(a, t, { freq: 75, to: 26, dur: 2.5, gain: 1.4 });
-  // A few pieces of debris falling back, no more.
-  const hits = [0.55, 0.72, 0.9, 1.15, 1.32, 1.6, 1.95, 2.4];
-  hits.forEach((dt, i) => burst(a, t + dt, { freq: 1400 + (i % 4) * 550, q: 3, dur: 0.035, gain: 0.25 * (1 - i / 10) }));
+  // No debris clicks: repeated discrete hits after the blast were heard as an echo.
 }

@@ -249,9 +249,11 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
   // The plug in hand follows the pointer over the board; null until the pointer moves.
   const root = useRef<THREE.Group>(null);
   const [hand, setHand] = useState<V3 | null>(null);
+  // Leaving the board (or putting the cord down) sends the loose plug back to its hook; it follows
+  // the pointer again as soon as the pointer moves over the board.
   useEffect(() => {
-    if (state.held === null) setHand(null);
-  }, [state.held]);
+    if (state.held === null || !active) setHand(null);
+  }, [state.held, active]);
   const freeEnd = (n: number): V3 => {
     const r = new Rng(`free:${cordSeed}:${n}`);
     return [(PARK_X[n] ?? 0) + (r.next() - 0.5) * 0.04, -0.142, -0.008];
