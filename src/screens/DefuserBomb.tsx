@@ -5,8 +5,11 @@ import type { ModuleResult } from "../core/module";
 import type { Bomb } from "../core/types";
 import { getLogic } from "../modules/logicRegistry";
 import { BombScene } from "../three/BombScene";
+import { EXPLOSION_S } from "../three/Explosion";
 
 const END_DELAY_MS = 1200;
+/** After a loss, let the blast play out before the end screen. */
+const EXPLODED_DELAY_MS = EXPLOSION_S * 1000 + 600;
 
 export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: GameState): void; onQuit(): void }) {
   const [game, setGame] = useState<GameState>(() => createGame(bomb));
@@ -17,6 +20,13 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
   // Module states: a ref is the source of truth (actions apply synchronously), `version` re-renders.
   const states = useRef<unknown[]>([...bomb.moduleStates]);
   const [, setVersion] = useState(0);
+  // The timer only runs once the bomb is fully drawn ("Mise sous tension" screen gone).
+  const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
+  const onReady = useCallback(() => {
+    readyRef.current = true;
+    setReady(true);
+  }, []);
   const gameRef = useRef(game);
   gameRef.current = game;
 
@@ -61,7 +71,7 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
     const loop = (now: number) => {
       const dt = now - last;
       last = now;
-      setGame((g) => tick(g, dt));
+      if (readyRef.current) setGame((g) => tick(g, dt));
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -75,10 +85,12 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
   }, [game.strikes]);
 
   useEffect(() => {
+    // Keyed on the status alone: later state updates must not push the end screen back.
     if (game.status === "running") return;
-    const t = setTimeout(() => onEnd(game), END_DELAY_MS);
+    const t = setTimeout(() => onEnd(gameRef.current), game.status === "exploded" ? EXPLODED_DELAY_MS : END_DELAY_MS);
     return () => clearTimeout(t);
-  }, [game, onEnd]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.status, onEnd]);
 
   const nextUnsolved = Array.from({ length: game.modulesTotal }, (_, i) => i).find((i) => !game.solved.has(i));
   const timeText = formatTime(game.timeLeftMs);
@@ -103,7 +115,12 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
         onSelect={setSelected}
         moduleStates={states.current}
         onModuleAction={onModuleAction}
+        exploded={game.status === "exploded"}
+        onReady={onReady}
       />
+      <div className={`power-up${ready ? " done" : ""}`} aria-hidden={ready}>
+        <span>Mise sous tension…</span>
+      </div>
       {flash > 0 && <div key={flash} className="strike-flash" aria-hidden />}
       {game.status !== "running" && (
         <div className={`end-banner ${game.status}`}>{game.status === "defused" ? "✓ DÉSAMORCÉE" : "✕ EXPLOSION"}</div>

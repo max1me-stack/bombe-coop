@@ -113,21 +113,31 @@ function lampSymbol(lit: boolean) {
 
 /** Pilot lamp: knurled chrome bezel, faceted red lens; lit = ✕ and glowing. */
 function StrikeLamp({ x, lit }: { x: number; lit: boolean }) {
-  const tex = useMemo(() => lampSymbol(lit), [lit]);
+  const tex = useMemo(() => lampSymbol(true), []);
   return (
     <group position={[x, LAMP_Y, 0.0105]}>
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.003]}>
         <RCyl args={[0.0115, 0.0125, 0.006, 0.0015, 40]} />
         <Worn kind="brushed" color="#c9c6be" seed={`lampbezel${x}`} />
       </mesh>
-      <mesh position={[0, 0, 0.0062]}>
-        <circleGeometry args={[0.0088, 32]} />
-        <meshStandardMaterial map={tex} emissiveMap={tex} emissive="#ffffff" emissiveIntensity={lit ? 1.2 : 0} roughness={0.35} toneMapped={!lit} />
-      </mesh>
-      <mesh position={[0, 0, 0.0062]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.55, 1]}>
-        <sphereGeometry args={[0.009, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshPhysicalMaterial color={lit ? "#ff8070" : "#3a0c08"} transparent opacity={lit ? 0.25 : 0.4} roughness={0.08} clearcoat={1} depthWrite={false} />
-      </mesh>
+      {lit ? (
+        <>
+          <mesh position={[0, 0, 0.0062]}>
+            <circleGeometry args={[0.0088, 32]} />
+            <meshStandardMaterial map={tex} emissiveMap={tex} emissive="#ffffff" emissiveIntensity={1.2} roughness={0.35} toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0, 0.0062]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.55, 1]}>
+            <sphereGeometry args={[0.009, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <meshPhysicalMaterial color="#ff8070" transparent opacity={0.25} roughness={0.08} clearcoat={1} depthWrite={false} />
+          </mesh>
+        </>
+      ) : (
+        // Off: just a dark, glossy glass dome.
+        <mesh position={[0, 0, 0.0062]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.55, 1]}>
+          <sphereGeometry args={[0.009, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshPhysicalMaterial color="#1a0907" roughness={0.12} clearcoat={1} clearcoatRoughness={0.05} />
+        </mesh>
+      )}
       {lit && <pointLight color="#ff3a20" intensity={0.03} distance={0.06} position={[0, 0, 0.012]} />}
     </group>
   );

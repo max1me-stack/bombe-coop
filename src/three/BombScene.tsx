@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Bomb, Slot } from "../core/types";
 import { Crate, slotKey } from "./Crate";
+import { Explosion } from "./Explosion";
 import { CRATE, slotPlacement } from "./layout";
 
 const HOME_POSITION: [number, number, number] = [0.75, 0.6, 1.45];
@@ -18,6 +19,10 @@ const ZOOM_MAX_SWING = 0.85;
 
 export interface BombSceneProps {
   bomb: Bomb;
+  /** The bomb went off: play the blast. */
+  exploded?: boolean;
+  /** Called once every material is compiled and the first frame is drawn. */
+  onReady?(): void;
   timeText: string;
   strikes: number;
   maxStrikes: number;
@@ -102,6 +107,30 @@ function CameraRig({ bomb, selected, viewToken }: { bomb: Bomb; selected: string
   );
 }
 
+/**
+ * Compiles every shader in the background (parallel compile where the GPU allows it), then lets two
+ * frames go by so textures and shadows are uploaded too, and only then says the bomb is ready.
+ */
+function Warmup({ onReady }: { onReady(): void }) {
+  const { gl, scene, camera } = useThree();
+  const done = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    const finish = () => {
+      if (cancelled || done.current) return;
+      done.current = true;
+      onReady();
+    };
+    gl.compileAsync(scene, camera)
+      .catch(() => undefined)
+      .then(() => requestAnimationFrame(() => requestAnimationFrame(finish)));
+    return () => {
+      cancelled = true;
+    };
+  }, [gl, scene, camera, onReady]);
+  return null;
+}
+
 export function BombScene(props: BombSceneProps) {
   const down = useRef<{ x: number; y: number } | null>(null);
   const [viewToken, setViewToken] = useState(0);
@@ -147,7 +176,7 @@ export function BombScene(props: BombSceneProps) {
         intensity={28}
         color="#ffdcae"
         castShadow
-        shadow-mapSize={[4096, 4096]}
+        shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0001}
         shadow-normalBias={0.0015}
         shadow-camera-near={1}
@@ -167,6 +196,8 @@ export function BombScene(props: BombSceneProps) {
         onModuleAction={props.onModuleAction}
       />
       <Bench />
+      {props.exploded && <Explosion />}
+      {props.onReady && <Warmup onReady={props.onReady} />}
       <CameraRig bomb={props.bomb} selected={props.selected} viewToken={viewToken} />
     </Canvas>
   );

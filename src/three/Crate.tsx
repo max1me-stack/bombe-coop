@@ -263,12 +263,12 @@ function cellLabelTexture(): THREE.CanvasTexture {
     ctx.fillStyle = "#b9a978";
     ctx.fillRect(0, 0, 256, 512);
     const rng = new Rng("cell-label");
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 6; i++) {
       const x = rng.next() * 256;
       const y = rng.next() * 512;
       const r = 10 + rng.next() * 40;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(90,70,30,${0.08 + rng.next() * 0.12})`);
+      g.addColorStop(0, `rgba(90,70,30,${0.04 + rng.next() * 0.05})`);
       g.addColorStop(1, "rgba(90,70,30,0)");
       ctx.fillStyle = g;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -286,7 +286,7 @@ function cellLabelTexture(): THREE.CanvasTexture {
     ctx.fillText("CELLULE", 0, -34);
     ctx.fillText("1,5 V", 0, 44);
     ctx.restore();
-    erode(ctx, 256, 512, rng, 0.4);
+    erode(ctx, 256, 512, rng, 0.08);
   });
 }
 
