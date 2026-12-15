@@ -22,3 +22,7 @@ Thumbs.db
 
 # Réglages locaux de Claude Code
 .claude/settings.local.json
+
+# Documents de travail gardés hors du dépôt public
+CLAUDE.md
+SPEC.md
