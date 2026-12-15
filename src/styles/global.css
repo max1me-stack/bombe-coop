@@ -232,6 +232,33 @@ body {
 .status-defused .eb-end { color: #9fd48f; }
 .eb-link { margin-left: auto; }
 
+.expert-link { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.expert-link code { color: var(--text); }
+
+/* ---------- Phones: the Expert can read the manual on a phone ---------- */
+@media (max-width: 760px) {
+  .manual-screen { display: block; }
+  .manual-toc { position: static; height: auto; flex-direction: row; flex-wrap: wrap; gap: 6px 14px; padding: 12px 14px; font-size: 13px; }
+  .manual-toc hr, .toc-meta { display: none; }
+  .toc-title { width: 100%; margin: 0; }
+  .toc-sub { padding-left: 0; }
+  .expert-bar { margin: 0 0 16px; padding: 8px 12px; gap: 6px 14px; font-size: 13px; }
+  .eb-timer { font-size: 24px; }
+  .eb-link { margin-left: 0; width: 100%; }
+  .sheets { padding: 0 0 32px; }
+  .paper { width: calc(100% - 16px); padding: 44px 14px 28px 30px; font-size: 14px; margin-bottom: 20px; transform: none !important; }
+  .running-head { left: 30px; right: 14px; top: 14px; font-size: 9px; }
+  .punch { left: 8px; width: 12px; height: 12px; }
+  .paper h1 { font-size: 24px; }
+  .paper h2 { font-size: 17px; }
+  .module-section h3 { font-size: 16px; flex-wrap: wrap; }
+  .paper table { display: block; overflow-x: auto; font-size: 12px; }
+  .paper th, .paper td { padding: 5px 6px; }
+  .table-pair { grid-template-columns: 1fr; }
+  .stamp-cover { position: relative; top: 0; right: 0; margin-top: 10px; font-size: 14px; }
+  .pencil { margin-left: 4px; }
+}
+
 @media print {
   .expert-bar { display: none; }
   .manual-screen { display: block; background: none; }

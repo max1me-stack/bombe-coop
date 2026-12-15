@@ -8,6 +8,25 @@ import { DIFFICULTIES } from "../core/difficulty";
 import { generateCode } from "../core/seed";
 import type { Bomb, DifficultyId } from "../core/types";
 
+/** A link that opens the manual on this code directly (handy to send to a phone). */
+function ExpertLink({ code }: { code: string }) {
+  const url = `${location.origin}${location.pathname}?code=${code}`;
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [code]);
+  return (
+    <p className="expert-link">
+      Ou envoie-lui ce lien : <code>{url}</code>{" "}
+      <button
+        type="button"
+        className="btn btn-small"
+        onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true))}
+      >
+        {copied ? "✓ Copié" : "Copier le lien"}
+      </button>
+    </p>
+  );
+}
+
 export function DefuserSetup({ onBack, onStart }: { onBack(): void; onStart(bomb: Bomb): void }) {
   const [difficultyId, setDifficultyId] = useState<DifficultyId>("recrue");
   const [fixedManual, setFixedManual] = useState(false);
@@ -58,6 +77,7 @@ export function DefuserSetup({ onBack, onStart }: { onBack(): void; onStart(bomb
         <p className="link-line">
           <LinkBadge state={link} role="defuser" />
         </p>
+        <ExpertLink code={game.code} />
 
         <div className="menu-actions row">
           <button className="btn" onClick={onBack}>

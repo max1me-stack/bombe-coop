@@ -18,7 +18,8 @@ type Screen =
   | { name: "over"; bomb: Bomb; state: GameState };
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>({ name: "home" });
+  // A link with ?code=… (shared by the Defuser) opens the manual directly.
+  const [screen, setScreen] = useState<Screen>(() => (new URLSearchParams(location.search).has("code") ? { name: "manual" } : { name: "home" }));
   const home = () => {
     defuserLine.close(800); // back home: the Defuser's line closes (no-op for the Expert)
     setScreen({ name: "home" });
@@ -42,7 +43,14 @@ export function App() {
         </Suspense>
       );
     case "manual":
-      return <Manual onBack={home} />;
+      return (
+        <Manual
+          onBack={() => {
+            history.replaceState(null, "", location.pathname); // forget ?code= so Home stays home
+            home();
+          }}
+        />
+      );
     case "over":
       return <GameOver bomb={screen.bomb} state={screen.state} onReplay={() => setScreen({ name: "setup" })} onHome={home} />;
   }

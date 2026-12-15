@@ -211,7 +211,13 @@ function ManualDocument({ game, onClose }: { game: GameCode; onClose(): void }) 
   );
 }
 
+/** Code given in the address (link shared by the Defuser): `?code=K7RX-30`. */
+function codeFromUrl(): GameCode | null {
+  const raw = new URLSearchParams(location.search).get("code");
+  return raw ? parseCode(raw) : null;
+}
+
 export function Manual({ onBack }: { onBack(): void }) {
-  const [game, setGame] = useState<GameCode | null>(null);
+  const [game, setGame] = useState<GameCode | null>(codeFromUrl);
   return game ? <ManualDocument game={game} onClose={() => setGame(null)} /> : <CodeEntry onOpen={setGame} onBack={onBack} />;
 }
