@@ -1,4 +1,5 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { playLever, playToggle } from "../../audio/sfx";
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -167,6 +168,13 @@ function Breaker({ x, on, rating, onClick, active }: { x: number; on: boolean; r
 }
 
 export function BreakersBombView({ state, onAction, active }: BombViewProps<BreakersState, BreakersAction>) {
+  // A breaker only clicks when one actually flips.
+  const onKey = state.on.map((v) => (v ? "1" : "0")).join("");
+  const prevOn = useRef(onKey);
+  useEffect(() => {
+    if (onKey !== prevOn.current) playToggle();
+    prevOn.current = onKey;
+  }, [onKey]);
   const meter = useMemo(meterTexture, []);
   const bezelGeo = useMemo(bezelGeometry, []);
   const armLabel = useMemo(() => labelTexture("ARMER LE SECTEUR"), []);
@@ -245,6 +253,7 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
           position={[0, 0, 0.006]}
           onClick={onPart(active, () => {
             armT.current = 0.45;
+            playLever();
             onAction({ type: "arm" });
           })}
           {...hoverProps(active)}

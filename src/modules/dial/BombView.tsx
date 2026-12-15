@@ -1,4 +1,5 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { playDial, playHandset } from "../../audio/sfx";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Rng } from "../../core/rng";
@@ -362,6 +363,13 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
     }
   });
 
+  // Handset sound only when it really moves (state change), not on every click.
+  const prevHook = useRef(state.offHook);
+  useEffect(() => {
+    if (prevHook.current !== state.offHook) playHandset(state.offHook);
+    prevHook.current = state.offHook;
+  }, [state.offHook]);
+
   const onWheel = onPart(active, (e) => {
     if (anim.current.phase !== "idle" || !dialRef.current) return;
     // Hit point in the (fixed) dial frame, in radii: the wheel is at rest when idle.
@@ -376,7 +384,9 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
       return d < 13;
     });
     if (k < 0) return;
-    anim.current = { target: ((k + 1) * 30 * Math.PI) / 180, phase: "out", angle: 0 };
+    const target = ((k + 1) * 30 * Math.PI) / 180;
+    anim.current = { target, phase: "out", angle: 0 };
+    playDial(k + 1, target / 9, target / 4.5); // same speeds as the animation above
     onAction({ type: "dial", digit: DIGITS[k] as number });
   });
 
@@ -431,7 +441,8 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
       </group>
 
       {/* Cradle: screwed base plate and two forks holding the handle */}
-      <group position={[0.1, -0.01, 0]}>
+      {/* Scaled up so the handset is as long as the dial is wide */}
+      <group position={[0.1, 0.0, 0]} scale={1.22}>
         <RoundedBox args={[0.036, 0.12, 0.004]} radius={0.0015} smoothness={3} position={[0, 0, 0.002]}>
           <Worn kind="metal" color="#2a2c2e" seed="cradlebase" roughness={0.55} />
         </RoundedBox>

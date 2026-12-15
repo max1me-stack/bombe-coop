@@ -1,4 +1,5 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { playExplosion } from "../audio/sfx";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Rng } from "../core/rng";
@@ -68,6 +69,12 @@ export function Explosion() {
   const smokeMat = useRef<THREE.PointsMaterial>(null);
   const flash = useRef<THREE.PointLight>(null);
   const t0 = useRef<number | null>(null);
+  const boomed = useRef(false);
+  useEffect(() => {
+    if (boomed.current) return; // effects run twice in development
+    boomed.current = true;
+    playExplosion();
+  }, []);
 
   useFrame(({ clock }) => {
     t0.current ??= clock.elapsedTime;

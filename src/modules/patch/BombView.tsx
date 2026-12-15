@@ -1,4 +1,5 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { playCordRustle, playLever, playPlug } from "../../audio/sfx";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { fitText, makeCanvasTexture, makeWornStencil, MONO_FONT, stampText } from "../../three/textures";
@@ -194,6 +195,16 @@ function Plug({ position, n, color, raised, onClick, active, exit = -1 }: {
 }
 
 export function PatchBombView({ state, onAction, active }: BombViewProps<PatchState, PatchAction>) {
+  // Sounds follow what actually moved: a plug going in or out, a cord picked up.
+  const plugged = state.cords.reduce((n, c) => n + (c.o !== null ? 1 : 0) + (c.d !== null ? 1 : 0), 0);
+  const prevPlugged = useRef(plugged);
+  const prevHeld = useRef(state.held);
+  useEffect(() => {
+    if (plugged !== prevPlugged.current) playPlug(plugged > prevPlugged.current);
+    else if (state.held !== null && state.held !== prevHeld.current) playCordRustle();
+    prevPlugged.current = plugged;
+    prevHeld.current = state.held;
+  }, [plugged, state.held]);
   const plates = useMemo(
     () => ({
       o: state.origins.map((s) => plateTexture(s, state.barred.includes(s))),
@@ -301,6 +312,7 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
           position={[0, 0, 0.004]}
           onClick={onPart(active, () => {
             leverDown.current = 0.5;
+            playLever();
             onAction({ type: "establish" });
           })}
           {...hoverProps(active)}

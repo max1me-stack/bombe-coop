@@ -1,0 +1,175 @@
+/**
+ * Sound effects, synthesised with the Web Audio API: no sound files, so nothing to license.
+ * Each sound is played only when a part actually moves (the views call these on a state change
+ * or on a lever throw), never on a mere hover or a refused click.
+ */
+
+let ctx: AudioContext | null = null;
+let noise: AudioBuffer | null = null;
+/** Read position in the noise buffer, moved on each burst so two clicks never sound identical. */
+let cursor = 0;
+
+function audio(): AudioContext | null {
+  if (typeof window === "undefined" || !("AudioContext" in window)) return null;
+  ctx ??= new AudioContext();
+  if (ctx.state === "suspended") void ctx.resume();
+  return ctx;
+}
+
+/** Two seconds of white noise, shared by every sound (fixed pattern: no game randomness involved). */
+function noiseBuffer(a: AudioContext): AudioBuffer {
+  if (noise) return noise;
+  noise = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
+  const d = noise.getChannelData(0);
+  let s = 22222;
+  for (let i = 0; i < d.length; i++) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    d[i] = (s / 0x7fffffff) * 2 - 1;
+  }
+  return noise;
+}
+
+function out(a: AudioContext, gain: number): GainNode {
+  const g = a.createGain();
+  g.gain.value = gain;
+  g.connect(a.destination);
+  return g;
+}
+
+/** Filtered noise burst: the body of every mechanical click. */
+function burst(a: AudioContext, at: number, opts: { freq: number; q: number; dur: number; gain: number; type?: BiquadFilterType }) {
+  const src = a.createBufferSource();
+  src.buffer = noiseBuffer(a);
+  const f = a.createBiquadFilter();
+  f.type = opts.type ?? "bandpass";
+  f.frequency.value = opts.freq;
+  f.Q.value = opts.q;
+  const g = a.createGain();
+  g.gain.setValueAtTime(opts.gain, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + opts.dur);
+  src.connect(f).connect(g).connect(out(a, 1));
+  cursor = (cursor + 0.373) % 1.5;
+  src.start(at, cursor, opts.dur + 0.02);
+}
+
+/** Short decaying tone: the "ring" of a metal part or the thump of a heavy one. */
+function tone(a: AudioContext, at: number, opts: { freq: number; to?: number; dur: number; gain: number; type?: OscillatorType }) {
+  const o = a.createOscillator();
+  o.type = opts.type ?? "sine";
+  o.frequency.setValueAtTime(opts.freq, at);
+  if (opts.to) o.frequency.exponentialRampToValueAtTime(opts.to, at + opts.dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(opts.gain, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + opts.dur);
+  o.connect(g).connect(out(a, 1));
+  o.start(at);
+  o.stop(at + opts.dur + 0.02);
+}
+
+function tick(a: AudioContext, at: number, gain = 0.35) {
+  burst(a, at, { freq: 3200, q: 6, dur: 0.012, gain });
+  tone(a, at, { freq: 1900, dur: 0.02, gain: gain * 0.15, type: "triangle" });
+}
+
+/**
+ * Rotary dial: a quick ratchet while the finger pulls the wheel round (`steps` notches over
+ * `outS` seconds), then the slower governor-regulated roll back with one click per notch.
+ */
+export function playDial(steps: number, outS: number, backS: number) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  for (let i = 0; i < steps; i++) tick(a, t + (outS * (i + 0.5)) / steps, 0.18);
+  const back = t + outS;
+  // Governor whirr under the return clicks.
+  burst(a, back, { freq: 600, q: 2, dur: backS, gain: 0.05, type: "lowpass" });
+  for (let i = 0; i < steps; i++) tick(a, back + (backS * (i + 0.6)) / steps, 0.4);
+  tick(a, back + backS, 0.25);
+}
+
+/** Handset lifted from or dropped onto its forks. */
+export function playHandset(lifted: boolean) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  if (lifted) {
+    burst(a, t, { freq: 1400, q: 3, dur: 0.05, gain: 0.25 });
+    tick(a, t + 0.03, 0.3); // hook switch springs up
+  } else {
+    tone(a, t, { freq: 140, to: 80, dur: 0.12, gain: 0.5 });
+    burst(a, t, { freq: 900, q: 1.5, dur: 0.09, gain: 0.45 });
+    tick(a, t + 0.015, 0.35); // hook switch pressed down
+  }
+}
+
+/** Jack plug pushed into a socket (true) or pulled out (false). */
+export function playPlug(inserted: boolean) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  if (inserted) {
+    burst(a, t, { freq: 2400, q: 4, dur: 0.03, gain: 0.35 });
+    burst(a, t + 0.035, { freq: 1500, q: 5, dur: 0.05, gain: 0.45 });
+    tone(a, t + 0.035, { freq: 2300, dur: 0.06, gain: 0.05, type: "triangle" });
+  } else {
+    burst(a, t, { freq: 1800, q: 5, dur: 0.04, gain: 0.35 });
+    tone(a, t, { freq: 420, to: 260, dur: 0.05, gain: 0.12 });
+  }
+}
+
+/** Cord picked up: rubber and cable rubbing. */
+export function playCordRustle() {
+  const a = audio();
+  if (!a) return;
+  burst(a, a.currentTime + 0.01, { freq: 2500, q: 0.8, dur: 0.14, gain: 0.08 });
+}
+
+/** Toggle snapping over centre: small breaker. */
+export function playToggle() {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  burst(a, t, { freq: 2600, q: 5, dur: 0.02, gain: 0.5 });
+  tone(a, t, { freq: 180, to: 110, dur: 0.05, gain: 0.25 });
+}
+
+/** Heavy spring lever thrown (ÉTABLIR, ARMER): spring creak then a solid clack. */
+export function playLever() {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  burst(a, t, { freq: 4200, q: 8, dur: 0.08, gain: 0.04 });
+  burst(a, t + 0.07, { freq: 1200, q: 2, dur: 0.07, gain: 0.6 });
+  tone(a, t + 0.07, { freq: 120, to: 70, dur: 0.1, gain: 0.45 });
+  tick(a, t + 0.18, 0.2); // bounces back
+}
+
+/** The bomb going off: sharp crack, deep boom, rumble and falling debris. */
+export function playExplosion() {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  // Crack.
+  burst(a, t, { freq: 3000, q: 0.7, dur: 0.25, gain: 1.2, type: "highpass" });
+  // Boom and rumble: noise through a lowpass that closes as the blast fades.
+  const src = a.createBufferSource();
+  src.buffer = noiseBuffer(a);
+  const f = a.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.setValueAtTime(2500, t);
+  f.frequency.exponentialRampToValueAtTime(120, t + 1.8);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(1.6, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+  const comp = a.createDynamicsCompressor();
+  src.connect(f).connect(g).connect(comp).connect(out(a, 0.9));
+  src.start(t);
+  src.stop(t + 2.5);
+  tone(a, t, { freq: 70, to: 28, dur: 1.4, gain: 0.9 });
+  // Debris pattering down.
+  for (let i = 0; i < 14; i++) {
+    const at = t + 0.5 + i * 0.09 + (i % 3) * 0.03;
+    burst(a, at, { freq: 1500 + (i % 5) * 500, q: 3, dur: 0.03, gain: 0.12 * (1 - i / 16) });
+  }
+}
