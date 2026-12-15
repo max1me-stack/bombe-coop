@@ -6,6 +6,7 @@
  */
 import type { DataConnection, Peer as PeerT, PeerOptions } from "peerjs";
 import { parseMessage, peerIdFor, type StateMessage } from "./protocol";
+import { listenRelay, openRelay } from "./relay";
 
 /** What the UI shows about the link. Always rendered with a symbol and text, never colour alone. */
 export type LinkState =
@@ -20,6 +21,8 @@ export type LinkState =
 const HEARTBEAT_MS = 1000;
 const RETRY_MS = 3000;
 const CONNECT_TIMEOUT_MS = 20000;
+/** The relay counts as up while its snapshots (sent every second) are less than this apart. */
+const RELAY_STALE_MS = 4000;
 
 /**
  * STUN only by default: enough between two ordinary home connections. A TURN relay can be added from
@@ -66,8 +69,20 @@ class DefuserLine {
   private conns = new Set<DataConnection>();
   /** Builds the current snapshot; called on every send and every heartbeat so the time is fresh. */
   private source: ((seq: number) => StateMessage) | null = null;
-  private seq = 0;
+  // Starts from the clock so a reloaded Defuser page never sends numbers the Expert finds "older".
+  private seq = Date.now();
   private gen = 0;
+  private relay: ReturnType<typeof openRelay> | null = null;
+  /** Last time the Expert said "here" through the relay. */
+  private expertAt = -Infinity;
+
+  /** With no direct link, an Expert heard through the relay still counts as connected. */
+  private showRelay(): void {
+    const viaRelay = performance.now() - this.expertAt < RELAY_STALE_MS;
+    if (this.state.kind === "connected" && !this.state.relayed) return; // direct link wins
+    if (viaRelay && this.state.kind !== "connected") this.setState({ kind: "connected", relayed: true });
+    else if (!viaRelay && this.state.kind === "connected") this.setState({ kind: "waiting" });
+  }
   private heartbeat = 0;
   private listeners = new Set<(s: LinkState) => void>();
   state: LinkState = { kind: "opening" };
@@ -79,7 +94,14 @@ class DefuserLine {
     this.code = code;
     const gen = ++this.gen;
     this.setState({ kind: "opening" });
-    this.heartbeat = window.setInterval(() => this.flush(), HEARTBEAT_MS);
+    this.heartbeat = window.setInterval(() => {
+      this.flush();
+      this.showRelay();
+    }, HEARTBEAT_MS);
+    this.relay = openRelay(code, () => {
+      this.expertAt = performance.now();
+      this.showRelay();
+    });
     void loadPeer().then((Peer) => this.create(Peer, code, gen, 0));
   }
 
@@ -125,9 +147,10 @@ class DefuserLine {
   }
 
   private flush(): void {
-    if (!this.source || !this.conns.size) return;
+    if (!this.source) return;
     const m = this.source(++this.seq);
     for (const c of this.conns) if (c.open) c.send(m);
+    this.relay?.publish(m); // fallback channel, always fed: the Expert uses it only if the direct link fails
   }
 
   /** Closes the line, after a short grace so a last message (end, abandon) gets through. */
@@ -139,6 +162,10 @@ class DefuserLine {
     this.code = null;
     this.conns.clear();
     this.source = null;
+    const relay = this.relay;
+    this.relay = null;
+    if (graceMs > 0) window.setTimeout(() => relay?.close(), graceMs);
+    else relay?.close();
     if (graceMs > 0) window.setTimeout(() => peer?.destroy(), graceMs);
     else peer?.destroy();
   }
@@ -166,7 +193,7 @@ export interface ExpertCallbacks {
 }
 
 /** Connects to the Defuser of this code and keeps trying until `stop()` is called. */
-export function joinGame(code: string, cb: ExpertCallbacks): () => void {
+export function joinGame(code: string, rawCb: ExpertCallbacks): () => void {
   let stopped = false;
   let peer: PeerT | null = null;
   let conn: DataConnection | null = null;
@@ -179,6 +206,35 @@ export function joinGame(code: string, cb: ExpertCallbacks): () => void {
     timers.add(id);
     return id;
   };
+
+  // Two channels: the direct link (PeerJS) and the relay (MQTT). The bar shows the direct link when
+  // it is up, otherwise "connected by relay" while relay snapshots keep coming (less than 4 s apart).
+  let direct: LinkState = { kind: "opening" };
+  let relayAt = -Infinity;
+  let shown = "";
+  const showLink = () => {
+    const viaRelay = performance.now() - relayAt < RELAY_STALE_MS;
+    const s: LinkState = direct.kind === "connected" || !viaRelay ? direct : { kind: "connected", relayed: true };
+    const key = JSON.stringify(s);
+    if (key !== shown) {
+      shown = key;
+      rawCb.onLink(s);
+    }
+  };
+  const linkTimer = window.setInterval(showLink, 1000);
+  const cb: ExpertCallbacks = {
+    onLink: (s) => {
+      direct = s;
+      showLink();
+    },
+    onState: rawCb.onState,
+    onRtt: rawCb.onRtt,
+  };
+  const stopRelay = listenRelay(code, (m) => {
+    relayAt = performance.now();
+    rawCb.onState(m, relayAt);
+    showLink();
+  });
 
   const call = () => {
     if (!peer || peer.destroyed || stopped) return;
@@ -222,6 +278,8 @@ export function joinGame(code: string, cb: ExpertCallbacks): () => void {
   return () => {
     stopped = true;
     for (const id of timers) window.clearTimeout(id);
+    window.clearInterval(linkTimer);
+    stopRelay();
     peer?.destroy();
   };
 }
