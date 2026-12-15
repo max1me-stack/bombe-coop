@@ -13,9 +13,9 @@ import { defuserLine } from "./net/peer";
 type Screen =
   | { name: "home" }
   | { name: "setup" }
-  | { name: "bomb"; bomb: Bomb }
+  /** `over`: the game has ended; the report is shown over the bomb, which stays on screen. */
+  | { name: "bomb"; bomb: Bomb; over?: GameState }
   | { name: "manual" }
-  | { name: "over"; bomb: Bomb; state: GameState };
 
 export function App() {
   // A link with ?code=… (shared by the Defuser) opens the manual directly.
@@ -37,9 +37,11 @@ export function App() {
             // New key per game so state never leaks between games.
             key={screen.bomb.game.code}
             bomb={screen.bomb}
-            onEnd={(state) => setScreen({ name: "over", bomb: screen.bomb, state })}
+            onEnd={(state) => setScreen({ name: "bomb", bomb: screen.bomb, over: state })}
             onQuit={home}
+            reported={screen.over !== undefined}
           />
+          {screen.over && <GameOver overlay bomb={screen.bomb} state={screen.over} onReplay={() => setScreen({ name: "setup" })} onHome={home} />}
         </Suspense>
       );
     case "manual":
@@ -51,7 +53,5 @@ export function App() {
           }}
         />
       );
-    case "over":
-      return <GameOver bomb={screen.bomb} state={screen.state} onReplay={() => setScreen({ name: "setup" })} onHome={home} />;
   }
 }

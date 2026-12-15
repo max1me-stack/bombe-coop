@@ -8,8 +8,8 @@ import { CRATE } from "./layout";
 /** How long the blast lasts, in seconds. */
 export const EXPLOSION_S = 2.2;
 
-const FIRE = 420;
-const SMOKE = 420;
+const FIRE = 260;
+const SMOKE = 180;
 
 /** Dense billow for the smoke: opaque core, so a few puffs are enough to hide what is behind. */
 function smokeTexture(): THREE.CanvasTexture {
@@ -72,8 +72,11 @@ function cloud(n: number, seed: string, speed: number, maxDelay: number): Cloud 
   return { geo, start, vel, delay };
 }
 
-/** Flames and dust bursting out of the crate, plus a flash. Mounted when the bomb goes off. */
-export function Explosion() {
+/**
+ * Flames and dust bursting out of the crate, plus a flash. Mounted with the scene (invisible until
+ * `active`), so its shaders are compiled at start-up and the blast does not stall the first frames.
+ */
+export function Explosion({ active }: { active: boolean }) {
   const tex = useMemo(puffTexture, []);
   const smokeTex = useMemo(smokeTexture, []);
   const fire = useMemo(() => cloud(FIRE, "fire", 3, 0.2), []);
@@ -86,8 +89,10 @@ export function Explosion() {
   const t0 = useRef<number | null>(null);
 
   useFrame(({ clock }) => {
+    if (!active) return;
     t0.current ??= clock.elapsedTime;
     const t = clock.elapsedTime - t0.current;
+    if (t > EXPLOSION_S + 0.5) return; // settled: the smoke stays as it is behind the report
     const step = (c: Cloud, drag: number, life: number, colour: (age: number, out: number[]) => void) => {
       const pos = c.geo.attributes.position as THREE.BufferAttribute;
       const col = c.geo.attributes.color as THREE.BufferAttribute;
@@ -121,10 +126,10 @@ export function Explosion() {
     });
     const p = Math.min(1, t / EXPLOSION_S);
     if (fireMat.current) fireMat.current.size = 0.5 + Math.min(1, t / 0.9) * 1.3;
-    // The smoke keeps swelling until it fills the view, just before the report screen.
+    // Thick smoke at first, then it spreads and thins out: the wrecked crate shows through again.
     if (smokeMat.current) {
-      smokeMat.current.size = 0.8 + p ** 1.2 * 9;
-      smokeMat.current.opacity = Math.min(1, t * 4);
+      smokeMat.current.size = 0.8 + p * 3.5;
+      smokeMat.current.opacity = Math.min(0.95, t * 4) * (p < 0.55 ? 1 : 1 - (p - 0.55) * 1.2);
     }
     if (flash.current) flash.current.intensity = 400 * Math.exp(-t * 3.5);
     // Fireball: a white-hot core bursting out of the crate in the first few tenths of a second.
@@ -137,15 +142,15 @@ export function Explosion() {
 
   return (
     <group>
-      <pointLight ref={flash} color="#ffb060" distance={8} decay={2} position={[0, 0.2, 0.3]} />
+      <pointLight ref={flash} intensity={0} color="#ffb060" distance={8} decay={2} position={[0, 0.2, 0.3]} />
       <mesh ref={ball} renderOrder={4}>
         <sphereGeometry args={[1, 32, 20]} />
-        <meshBasicMaterial ref={ballMat} color={[3, 2.2, 1.2]} transparent depthWrite={false} depthTest={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        <meshBasicMaterial ref={ballMat} opacity={0} color={[3, 2.2, 1.2]} side={THREE.DoubleSide} transparent depthWrite={false} depthTest={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
-      <points geometry={smoke.geo} renderOrder={2}>
-        <pointsMaterial ref={smokeMat} map={smokeTex} vertexColors transparent depthWrite={false} sizeAttenuation />
+      <points geometry={smoke.geo} renderOrder={2} frustumCulled={false}>
+        <pointsMaterial ref={smokeMat} opacity={0} map={smokeTex} vertexColors transparent depthWrite={false} sizeAttenuation />
       </points>
-      <points geometry={fire.geo} renderOrder={3}>
+      <points geometry={fire.geo} renderOrder={3} frustumCulled={false}>
         <pointsMaterial ref={fireMat} map={tex} vertexColors transparent depthWrite={false} blending={THREE.AdditiveBlending} sizeAttenuation toneMapped={false} />
       </points>
     </group>

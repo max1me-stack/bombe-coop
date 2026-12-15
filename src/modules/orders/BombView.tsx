@@ -155,25 +155,30 @@ interface WoodMaps {
 let woodMaps: WoodMaps | null = null;
 function wood(): WoodMaps {
   if (woodMaps) return woodMaps;
-  const S = 512;
+  const S = 1024;
   const rng = new Rng("stamp-wood");
   // Grain lines shared by the colour and the relief, so both line up.
-  const lines = Array.from({ length: 170 }, () => ({
-    x: rng.next() * S,
-    a: 2 + rng.next() * 7,
-    f: 0.006 + rng.next() * 0.012,
-    ph: rng.next() * Math.PI * 2,
-    w: 0.6 + rng.next() * 1.6,
-    dark: 0.18 + rng.next() * 0.4,
-  }));
-  const pores = Array.from({ length: 900 }, () => ({ x: rng.next() * S, y: rng.next() * S, l: 2 + rng.next() * 7 }));
-  const wave = (l: (typeof lines)[number], y: number) => l.x + l.a * Math.sin(y * l.f + l.ph) + 3 * Math.sin(y * 0.004 + l.x * 0.01);
+  // Fine latewood lines, gathered in bunches like real annual rings, plus scattered thin fibres.
+  const lines = Array.from({ length: 260 }, (_, i) => {
+    const ring = i < 140;
+    const x = ring ? Math.floor(i / 7) * (S / 20) + (i % 7) * (2.5 + rng.next() * 2) + rng.next() * 6 : rng.next() * S;
+    return {
+      x,
+      a: 3 + rng.next() * 9,
+      f: 0.003 + rng.next() * 0.006,
+      ph: rng.next() * Math.PI * 2,
+      w: ring ? 1 + rng.next() * 1.4 : 0.5 + rng.next() * 0.6,
+      dark: ring ? 0.45 + rng.next() * 0.35 : 0.2 + rng.next() * 0.25,
+    };
+  });
+  const pores = Array.from({ length: 2200 }, () => ({ x: rng.next() * S, y: rng.next() * S, l: 3 + rng.next() * 10 }));
+  const wave = (l: (typeof lines)[number], y: number) => l.x + l.a * Math.sin(y * l.f + l.ph) + 6 * Math.sin(y * 0.002 + l.x * 0.004);
   const drawLines = (ctx: CanvasRenderingContext2D, rgb: string, k: number) => {
     for (const l of lines) {
       ctx.strokeStyle = `rgba(${rgb},${l.dark * k})`;
       ctx.lineWidth = l.w;
       ctx.beginPath();
-      for (let y = 0; y <= S; y += 8) {
+      for (let y = 0; y <= S; y += 6) {
         const x = wave(l, y);
         if (y === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -184,7 +189,7 @@ function wood(): WoodMaps {
   const map = makeCanvasTexture(S, S, (ctx) => {
     // Growth-ring bands: wide, soft, alternating light and darker wood.
     for (let x = 0; x < S; x++) {
-      const v = 0.5 + 0.3 * Math.sin(x * 0.045) + 0.2 * Math.sin(x * 0.013 + 1.7);
+      const v = 0.5 + 0.3 * Math.sin(x * 0.024) + 0.2 * Math.sin(x * 0.0065 + 1.7);
       const r = Math.round(150 + v * 42);
       const g = Math.round(98 + v * 32);
       const b = Math.round(55 + v * 20);
@@ -209,6 +214,8 @@ function wood(): WoodMaps {
     for (const p of pores) ctx.fillRect(p.x, p.y, 1, p.l);
   });
   bump.colorSpace = THREE.NoColorSpace;
+  // Sharp at grazing angles too (the stamps are seen from slightly above).
+  map.anisotropy = bump.anisotropy = 8;
   return (woodMaps = { map, bump });
 }
 /** Same wood with the grain running across (for the block: grain along its length). */
@@ -227,7 +234,7 @@ function turned(): WoodMaps {
 }
 function Wood({ shade = "#ffffff", across = false }: { shade?: string; across?: boolean }) {
   const w = across ? turned() : wood();
-  return <meshPhysicalMaterial map={w.map} bumpMap={w.bump} bumpScale={0.6} color={shade} roughness={0.5} clearcoat={0.6} clearcoatRoughness={0.35} />;
+  return <meshPhysicalMaterial map={w.map} bumpMap={w.bump} bumpScale={1.2} color={shade} roughness={0.5} clearcoat={0.6} clearcoatRoughness={0.35} />;
 }
 
 interface StampMove {

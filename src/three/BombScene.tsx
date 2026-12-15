@@ -72,7 +72,15 @@ function CameraRig({ bomb, selected, viewToken }: { bomb: Bomb; selected: string
       c.minDistance = OVERVIEW_MIN_DISTANCE;
       c.minAzimuthAngle = -Infinity;
       c.maxAzimuthAngle = Infinity;
-      void c.setLookAt(...HOME_POSITION, ...HOME_TARGET, true);
+      // Overview of the face being looked at: front, or the same three-quarter view of the back.
+      c.normalizeRotations();
+      const [hx, hy, hz] = HOME_POSITION;
+      const radius = Math.hypot(hx, hy, hz);
+      const back = Math.cos(c.azimuthAngle) < 0;
+      const az = Math.atan2(hx, hz) + (back ? Math.PI : 0);
+      void c.setTarget(...HOME_TARGET, true);
+      void c.rotateTo(az + 2 * Math.PI * Math.round((c.azimuthAngle - az) / (2 * Math.PI)), Math.acos(hy / radius), true);
+      void c.dollyTo(radius, true);
       return;
     }
     const { pos, normal } = slotPlacement(slot.face, slot.position);
@@ -197,7 +205,7 @@ export function BombScene(props: BombSceneProps) {
         locked={props.locked}
       />
       <Bench />
-      {props.exploded && <Explosion />}
+      <Explosion active={!!props.exploded} />
       {props.onReady && <Warmup onReady={props.onReady} />}
       <CameraRig bomb={props.bomb} selected={props.selected} viewToken={viewToken} />
     </Canvas>

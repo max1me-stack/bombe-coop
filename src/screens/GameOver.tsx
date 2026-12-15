@@ -1,11 +1,11 @@
 import { formatTime, type GameState } from "../core/game";
 import type { Bomb } from "../core/types";
 
-export function GameOver({ bomb, state, onReplay, onHome }: { bomb: Bomb; state: GameState; onReplay(): void; onHome(): void }) {
+export function GameOver({ bomb, state, onReplay, onHome, overlay = false }: { bomb: Bomb; state: GameState; onReplay(): void; onHome(): void; overlay?: boolean }) {
   const won = state.status === "defused";
   const cause = state.cause === "time" ? "Temps écoulé" : state.cause === "strikes" ? "Trop d'erreurs" : null;
   return (
-    <main className="menu">
+    <main className={overlay ? "menu menu-overlay" : "menu"}>
       <div className={`menu-card result ${won ? "won" : "lost"}`}>
         <p className="menu-kicker">RAPPORT D'INTERVENTION · {bomb.game.code}</p>
         <h1>{won ? "✓ Bombe désamorcée" : "✕ Explosion"}</h1>

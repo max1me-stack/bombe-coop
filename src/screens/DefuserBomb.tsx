@@ -16,7 +16,9 @@ const END_DELAY_MS = 1200;
 /** After a loss, let the blast play out before the end screen. */
 const EXPLODED_DELAY_MS = EXPLOSION_S * 1000 + 600;
 
-export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: GameState): void; onQuit(): void }) {
+export function DefuserBomb({ bomb, onEnd, onQuit, reported = false }: { bomb: Bomb; onEnd(state: GameState): void; onQuit(): void; reported?: boolean }) {
+  const onEndRef = useRef(onEnd);
+  onEndRef.current = onEnd;
   const [game, setGame] = useState<GameState>(() => createGame(bomb));
   const [selected, setSelected] = useState<string | null>(null);
   const [flash, setFlash] = useState(0);
@@ -109,16 +111,14 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
     if (game.status !== "exploded" || boomed.current) return;
     boomed.current = true;
     playExplosion();
-    setSelected(null); // back to the overview, to see the blast come out of the crate
   }, [game.status]);
 
   useEffect(() => {
     // Keyed on the status alone: later state updates must not push the end screen back.
     if (game.status === "running") return;
-    const t = setTimeout(() => onEnd(gameRef.current), game.status === "exploded" ? EXPLODED_DELAY_MS : END_DELAY_MS);
+    const t = setTimeout(() => onEndRef.current(gameRef.current), game.status === "exploded" ? EXPLODED_DELAY_MS : END_DELAY_MS);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game.status, onEnd]);
+  }, [game.status]);
 
   const nextUnsolved = Array.from({ length: game.modulesTotal }, (_, i) => i).find((i) => !game.solved.has(i));
   const timeText = formatTime(game.timeLeftMs);
@@ -151,7 +151,7 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
         <span>Mise sous tension…</span>
       </div>
       {flash > 0 && <div key={flash} className="strike-flash" aria-hidden />}
-      {game.status !== "running" && (
+      {game.status !== "running" && !reported && (
         <div className={`end-banner ${game.status}`}>{game.status === "defused" ? "✓ DÉSAMORCÉE" : "✕ EXPLOSION"}</div>
       )}
       <header className="hud">
