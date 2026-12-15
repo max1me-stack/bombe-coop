@@ -53,7 +53,9 @@ export interface PatchState {
 export type PatchAction =
   | { type: "take"; cord: number }
   | { type: "jack"; row: "o" | "d"; index: number }
-  | { type: "establish" };
+  | { type: "establish" }
+  /** Put down the cord in hand without unplugging anything (the player left the board). */
+  | { type: "release" };
 
 export const CORD_COUNT = 3;
 
@@ -137,10 +139,16 @@ export const patchLogic: ModuleLogic<PatchRules, PatchState, PatchAction> = {
     if (state.solved) return { state, result: "ok" };
     switch (action.type) {
       case "take": {
-        // Taking a cord unplugs it entirely; taking the held cord again puts it back on its hook.
-        const cords = state.cords.map((c, i) => (i === action.cord ? { o: null, d: null } : c));
-        return { state: { ...state, cords, held: state.held === action.cord ? null : action.cord }, result: "ok" };
+        // Taking a cord picks up its loose plug (an end already plugged stays plugged);
+        // taking the held cord again puts it back on its hook, unplugged.
+        if (state.held === action.cord) {
+          const cords = state.cords.map((c, i) => (i === action.cord ? { o: null, d: null } : c));
+          return { state: { ...state, cords, held: null }, result: "ok" };
+        }
+        return { state: { ...state, held: action.cord }, result: "ok" };
       }
+      case "release":
+        return { state: { ...state, held: null }, result: "ok" };
       case "jack": {
         const key = action.row;
         const occupant = state.cords.findIndex((c) => c[key] === action.index);

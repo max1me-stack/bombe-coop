@@ -63,6 +63,20 @@ describe("Tableau de brassage", () => {
     }
   });
 
+  it("picking up a half-plugged cord keeps its plugged end; putting it back unplugs it; release keeps all", () => {
+    const c = all[5]!;
+    let s = run(patchLogic, c.state, [{ type: "take", cord: 0 }, { type: "take", cord: 0 }], c.ctx).state;
+    s = run(patchLogic, s, [{ type: "take", cord: 0 }, { type: "jack", row: "o", index: 1 }, { type: "release" }], c.ctx).state;
+    expect(s.held).toBeNull();
+    expect(s.cords[0]!.o).toBe(1);
+    s = run(patchLogic, s, [{ type: "take", cord: 0 }], c.ctx).state;
+    expect(s.held).toBe(0);
+    expect(s.cords[0]!.o).toBe(1);
+    s = run(patchLogic, s, [{ type: "take", cord: 0 }], c.ctx).state;
+    expect(s.held).toBeNull();
+    expect(s.cords[0]!.o).toBeNull();
+  });
+
   it("a jack holds only one cord, and 3 cords exist", () => {
     const c = all[3]!;
     expect(c.state.cords).toHaveLength(CORD_COUNT);

@@ -126,10 +126,11 @@ function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1, live =
     // Each cord has its own temper: how much it sags, bulges out and wanders.
     const free = exitTo === 0; // a free cord just falls over the edge
     const sag = free ? 0 : hang * (0.5 + rng.next() * 1.3);
-    const bulge = free ? 0.002 : 0.012 + rng.next() * 0.035;
+    const reach = Math.min(1, a.distanceTo(b) / 0.2);
+    const bulge = free ? 0.002 + reach * (0.01 + rng.next() * 0.012) : 0.012 + rng.next() * 0.035;
     const wander = free ? 0.001 : 0.008 + rng.next() * 0.014;
     const lean = (rng.next() - 0.5) * 0.6; // where along the cord the belly sits
-    const n = free ? 3 : 6; // a short free tail has no room for bends
+    const n = free ? (reach > 0.5 ? 5 : 3) : 6; // a short free tail has no room for bends
     const span = Math.min(1, a1.distanceTo(b1) / 0.12);
     const side = new THREE.Vector3().subVectors(b1, a1).cross(new THREE.Vector3(0, 0, 1)).normalize();
     for (let i = 1; i < n; i++) {
@@ -254,6 +255,10 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
   useEffect(() => {
     if (state.held === null || !active) setHand(null);
   }, [state.held, active]);
+  // Leaving the board puts the cord down: it does not jump back into the hand on return.
+  useEffect(() => {
+    if (!active && state.held !== null) onAction({ type: "release" });
+  }, [active, state.held, onAction]);
   const freeEnd = (n: number): V3 => {
     const r = new Rng(`free:${cordSeed}:${n}`);
     return [(PARK_X[n] ?? 0) + (r.next() - 0.5) * 0.04, -0.142, -0.008];
@@ -311,34 +316,40 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
         if (!c) return null;
         const color = CORD_COLORS[n] ?? "#333";
         const held = state.held === n;
-        const ends: V3[] = [];
-        if (c.o !== null) ends.push(jackPos("o", c.o));
-        if (c.d !== null) ends.push(jackPos("d", c.d));
+        // Like a real switchboard cord pair: two plugs, each on its own cord running down into the
+        // crate. Plugging one moves that plug (and its cord); the second one rises from the hook.
+        const plugged: Array<{ row: "o" | "d"; idx: number }> = [];
+        if (c.o !== null) plugged.push({ row: "o", idx: c.o });
+        if (c.d !== null) plugged.push({ row: "d", idx: c.d });
         const take = onPart(active, () => onAction({ type: "take", cord: n }));
         const unplugAt = (row: "o" | "d", idx: number) => onPart(active, () => onAction({ type: "jack", row, index: idx }));
+        const inHand = held && !!hand;
         // The loose plug: in hand (under the pointer) when held, else resting on its hook.
-        const loose: V3 = held && hand ? hand : parkPos(n);
+        const loose: V3 = inHand && hand ? hand : parkPos(n);
+        const tail = (k: number): V3 => {
+          const f = freeEnd(n);
+          return [f[0] + (k - 0.5) * 0.008, f[1], f[2]];
+        };
         return (
           <group key={n}>
             {/* Click the hook again to put the cord back */}
-            {held && hand && (
+            {inHand && (
               <mesh position={parkPos(n)} onClick={take}>
                 <boxGeometry args={[0.02, 0.03, 0.03]} />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
             )}
-            {ends.length === 0 && <Plug position={loose} n={n} color={color} raised={held} onClick={take} active={active} ghost={held && !!hand} />}
-            {c.o !== null && <Plug position={jackPos("o", c.o)} n={n} color={color} onClick={unplugAt("o", c.o)} active={active} />}
-            {c.d !== null && <Plug position={jackPos("d", c.d)} n={n} color={color} onClick={unplugAt("d", c.d)} active={active} exit={c.o !== null ? 1 : -1} />}
-            {ends.length === 2 && <Cable from={ends[0]!} to={ends[1]!} color={color} hang={0.012} seed={`c${n}${cordSeed}`} exitTo={1} />}
-            {ends.length === 1 && (
+            {plugged.map(({ row, idx }, k) => (
+              <group key={row}>
+                <Plug position={jackPos(row, idx)} n={n} color={color} onClick={unplugAt(row, idx)} active={active} />
+                <Cable from={jackPos(row, idx)} to={tail(k)} color={color} hang={0.01} seed={`end${row}${n}${cordSeed}`} exitTo={0} />
+              </group>
+            ))}
+            {plugged.length < 2 && (
               <>
-                <Cable from={ends[0]!} to={loose} color={color} hang={0.025} seed={`c${n}${cordSeed}`} live={held && !!hand} />
-                <Plug position={loose} n={n} color={color} raised={held} onClick={take} active={active} ghost={held && !!hand} />
+                <Plug position={loose} n={n} color={color} raised={held} onClick={take} active={active} ghost={inHand} />
+                <Cable from={loose} to={tail(plugged.length)} color={color} hang={0.01} seed={`free${n}${cordSeed}`} exitTo={0} live={inHand} />
               </>
-            )}
-            {ends.length === 0 && (
-              <Cable from={loose} to={freeEnd(n)} color={color} hang={0.01} seed={`free${n}${cordSeed}`} exitTo={0} live={held && !!hand} />
             )}
           </group>
         );
