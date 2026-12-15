@@ -286,3 +286,7 @@ body {
 .table-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .table-pair table { margin: 0; }
 .boxed { border: 2px solid var(--ink); padding: 10px 14px; font-weight: bold; }
+
+/* ---------- Manual: figure plates ---------- */
+.figure-plate { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 12px 0; }
+.figure-cell { display: flex; flex-direction: column; align-items: center; border: 1px solid rgba(42, 37, 29, 0.5); padding: 6px 4px; font-weight: bold; }

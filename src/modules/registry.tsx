@@ -7,6 +7,9 @@ import { DialManualView } from "./dial/ManualView";
 import { patchLogic } from "./patch/logic";
 import { PatchBombView } from "./patch/BombView";
 import { PatchManualView } from "./patch/ManualView";
+import { scopeLogic } from "./scope/logic";
+import { ScopeBombView } from "./scope/BombView";
+import { ScopeManualView } from "./scope/ManualView";
 import type { ModuleDefinition } from "./view";
 
 /** Logic + 3D view + manual section of each module. Order = order in the manual. */
@@ -14,6 +17,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { logic: dialLogic, BombView: DialBombView, ManualView: DialManualView },
   { logic: patchLogic, BombView: PatchBombView, ManualView: PatchManualView },
   { logic: breakersLogic, BombView: BreakersBombView, ManualView: BreakersManualView },
+  { logic: scopeLogic, BombView: ScopeBombView, ManualView: ScopeManualView },
 ];
 
 export function getModule(id: string): ModuleDefinition | undefined {

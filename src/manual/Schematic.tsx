@@ -138,3 +138,27 @@ export function BreakersSchematic({ n }: { n: string }) {
     </Figure>
   );
 }
+
+export function ScopeSchematic({ n }: { n: string }) {
+  return (
+    <Figure n={n} caption="Oscilloscope, vue de face" legend="A écran quadrillé · B commutateurs VOIE X et VOIE Y (crans 1 à 6) · C bouton SYNCHRO">
+      <Plate>
+        <circle cx="132" cy="96" r="52" />
+        <circle cx="132" cy="96" r="58" />
+        <path d="M84 96 H180 M132 48 V144" strokeWidth="0.6" strokeDasharray="2 2" />
+        <path d="M100 96 C110 60, 125 60, 132 96 S154 132, 164 96" strokeWidth="1.6" />
+        {[60, 118].map((y) => (
+          <g key={y}>
+            <circle cx="218" cy={y} r="13" />
+            <rect x="215" y={y - 12} width="6" height="14" rx="2" />
+          </g>
+        ))}
+        <circle cx="218" cy="162" r="9" />
+        <circle cx="218" cy="162" r="6" />
+      </Plate>
+      <Callout x1={80} y1={96} x2={30} y2={96} l="A" />
+      <Callout x1={231} y1={89} x2={290} y2={89} l="B" />
+      <Callout x1={227} y1={162} x2={290} y2={162} l="C" />
+    </Figure>
+  );
+}

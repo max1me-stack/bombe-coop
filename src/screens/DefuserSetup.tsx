@@ -5,7 +5,7 @@ import { idleSnapshot } from "../net/protocol";
 import { useDefuserLink } from "../net/useDefuserLink";
 import { generateBomb } from "../core/bomb";
 import { DIFFICULTIES } from "../core/difficulty";
-import { generateCode } from "../core/seed";
+import { generateCode, parseCode } from "../core/seed";
 import type { Bomb, DifficultyId } from "../core/types";
 
 export function DefuserSetup({ onBack, onStart }: { onBack(): void; onStart(bomb: Bomb): void }) {
@@ -16,7 +16,11 @@ export function DefuserSetup({ onBack, onStart }: { onBack(): void; onStart(bomb
 
   // A new code whenever the settings change (or on "Autre code").
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const game = useMemo(() => generateCode(difficulty, fixedManual), [difficulty, fixedManual, reroll]);
+  const game = useMemo(() => {
+    // Dev only: `?partie=K7RA-10` replays a given bomb (to check a module on screen).
+    const forced = import.meta.env.DEV && reroll === 0 ? parseCode(new URLSearchParams(location.search).get("partie") ?? "") : null;
+    return forced ?? generateCode(difficulty, fixedManual);
+  }, [difficulty, fixedManual, reroll]);
 
   // The line opens as soon as the code is shown, so the Expert can connect before the countdown.
   const link = useDefuserLink();
