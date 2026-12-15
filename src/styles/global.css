@@ -239,6 +239,10 @@ body {
 /* ---------- Phones: the Expert can read the manual on a phone ---------- */
 @media (max-width: 760px) {
   .code-box, .code-input { font-size: 30px; letter-spacing: 0.08em; padding: 10px 6px; }
+  .menu { padding: 10px; }
+  .menu-card { padding: 22px 14px; }
+  .code-actions { gap: 8px; }
+  .code-actions .btn { padding: 12px 10px; white-space: nowrap; justify-content: center; text-align: center; }
   .manual-screen { display: block; }
   .manual-toc { position: static; height: auto; flex-direction: row; flex-wrap: wrap; gap: 6px 14px; padding: 12px 14px; font-size: 13px; }
   .manual-toc hr, .toc-meta { display: none; }
