@@ -232,8 +232,6 @@ body {
 .status-defused .eb-end { color: #9fd48f; }
 .eb-link { margin-left: auto; }
 
-.expert-link { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-.expert-link code { color: var(--text); }
 
 /* ---------- Phones: the Expert can read the manual on a phone ---------- */
 @media (max-width: 760px) {
