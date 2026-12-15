@@ -164,8 +164,9 @@ export const patchLogic: ModuleLogic<PatchRules, PatchState, PatchAction> = {
         if (!cord || cord[key] !== null) return { state, result: "ok" }; // this end is already plugged
         const next = { ...cord, [key]: action.index };
         const cords = state.cords.map((c, i) => (i === held ? next : c));
-        const done = next.o !== null && next.d !== null;
-        return { state: { ...state, cords, held: done ? null : held }, result: "ok" };
+        // The plug in hand goes into the jack and the hand is empty again: the other plug waits on
+        // the hook until the player takes it.
+        return { state: { ...state, cords, held: null }, result: "ok" };
       }
       case "establish":
         if (isCorrect(state, ctx)) return { state: { ...state, held: null, solved: true }, result: "solved" };
@@ -186,6 +187,7 @@ export const patchLogic: ModuleLogic<PatchRules, PatchState, PatchAction> = {
       actions.push(
         { type: "take", cord: i },
         { type: "jack", row: "o", index: state.origins.indexOf(link.origin) },
+        { type: "take", cord: i },
         { type: "jack", row: "d", index: state.dests.indexOf(link.dest) },
       );
     });
