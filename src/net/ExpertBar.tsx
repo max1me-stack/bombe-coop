@@ -19,16 +19,24 @@ export function ExpertBar({ code }: { code: string }) {
   const [link, setLink] = useState<LinkState>({ kind: "opening" });
   const [state, setState] = useState<StateMessage | null>(null);
   const received = useRef(0);
+  const latest = useRef<StateMessage | null>(null);
+  /** Lowest time shown in this run: a running bomb timer never goes back up on screen. */
+  const shownMin = useRef(Infinity);
   const rtt = useRef<number | null>(null);
   const timerEl = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     setState(null);
+    latest.current = null;
     return joinGame(code, {
       onLink: setLink,
       onState: (m, at) => {
+        // The same snapshot often arrives twice (direct link and relay): only the first copy counts,
+        // otherwise its later arrival time would push the timer back up.
+        if (!isNewer(latest.current, m)) return;
+        latest.current = m;
         received.current = at;
-        setState((cur) => (isNewer(cur, m) ? m : cur));
+        setState(m);
       },
       onRtt: (ms) => (rtt.current = ms),
     });
@@ -38,7 +46,11 @@ export function ExpertBar({ code }: { code: string }) {
   useEffect(() => {
     let raf = 0;
     const draw = () => {
-      if (timerEl.current && state) timerEl.current.textContent = formatTime(expertTimeLeft(state, performance.now() - received.current, rtt.current));
+      if (!timerEl.current || !state) return;
+      let t = expertTimeLeft(state, performance.now() - received.current, rtt.current);
+      if (state.status === "running") t = shownMin.current = Math.min(shownMin.current, t);
+      else shownMin.current = Infinity;
+      timerEl.current.textContent = formatTime(t);
     };
     const loop = () => {
       draw();

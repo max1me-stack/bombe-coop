@@ -79,7 +79,10 @@ body {
   background: #0c0b0a; color: #ffae4a; border: 1px solid #3a2a18;
   text-shadow: 0 0 14px rgba(255, 120, 20, 0.7);
 }
-.code-input { width: 100%; text-transform: uppercase; }
+.code-input { width: 100%; min-width: 0; text-transform: uppercase; }
+.code-actions { display: flex; gap: 12px; margin-top: 24px; }
+.code-actions .btn { flex: 1; }
+.code-actions .btn-primary { flex: 2; }
 .code-input:focus { outline: 2px dashed var(--accent); }
 
 .result h1 { font-size: 44px; }
@@ -235,6 +238,7 @@ body {
 
 /* ---------- Phones: the Expert can read the manual on a phone ---------- */
 @media (max-width: 760px) {
+  .code-box, .code-input { font-size: 30px; letter-spacing: 0.08em; padding: 10px 6px; }
   .manual-screen { display: block; }
   .manual-toc { position: static; height: auto; flex-direction: row; flex-wrap: wrap; gap: 6px 14px; padding: 12px 14px; font-size: 13px; }
   .manual-toc hr, .toc-meta { display: none; }

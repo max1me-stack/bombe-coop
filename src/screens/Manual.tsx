@@ -39,7 +39,7 @@ function CodeEntry({ onOpen, onBack }: { onOpen(g: GameCode): void; onBack(): vo
           aria-label="Code de la partie"
         />
         {error && <p className="error">{error}</p>}
-        <div className="menu-actions row">
+        <div className="code-actions">
           <button type="button" className="btn" onClick={onBack}>
             ← Retour
           </button>

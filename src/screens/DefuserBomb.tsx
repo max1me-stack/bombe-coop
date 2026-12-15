@@ -34,13 +34,16 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
   }, []);
   const gameRef = useRef(game);
   gameRef.current = game;
+  const lastFrame = useRef(performance.now());
 
   // Online sync: the Expert gets a fresh snapshot at each change and with every heartbeat.
   const link = useDefuserLink();
   const code = bomb.game.code;
   useEffect(() => {
     defuserLine.open(code);
-    defuserLine.send((seq) => snapshotOf(code, gameRef.current, seq, readyRef.current));
+    // Frames stop while this tab is hidden, so the game state is only as fresh as the last frame:
+    // add the time elapsed since then, as the next frame will.
+    defuserLine.send((seq) => snapshotOf(code, readyRef.current ? tick(gameRef.current, performance.now() - lastFrame.current) : gameRef.current, seq, readyRef.current));
   }, [code, ready, game.strikes, game.solved.size, game.status]);
 
   /** Module id of each regular module index. */
@@ -80,10 +83,12 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
   // Wall-clock loop: the core decides how fast the bomb timer runs.
   useEffect(() => {
     let last = performance.now();
+    lastFrame.current = last;
     let raf = 0;
     const loop = (now: number) => {
       const dt = now - last;
       last = now;
+      lastFrame.current = now;
       if (readyRef.current) setGame((g) => tick(g, dt));
       raf = requestAnimationFrame(loop);
     };
