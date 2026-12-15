@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { playPaper, playStamp, playToggle } from "../../audio/sfx";
-import { MONO_FONT, makeCanvasTexture } from "../../three/textures";
+import { playPaper, playStamp } from "../../audio/sfx";
+import { MONO_FONT, fitText, makeCanvasTexture } from "../../three/textures";
 import { RCyl, Screw, Worn } from "../../three/wear";
 import { ease, frameStep, hoverProps, onPart, type BombViewProps } from "../view";
 import { MONTHS, type Order, type OrdersAction, type OrdersState, type Verdict } from "./logic";
@@ -129,33 +129,17 @@ function sheetTexture(o: Order, imprint: Verdict | null, destroyed: boolean) {
   });
 }
 
-/** Rubber face of a stamp: the word in mirror, as it is cut in the rubber. */
-function rubberTexture(word: string) {
-  return makeCanvasTexture(256, 96, (ctx) => {
-    ctx.fillStyle = "#2a2826";
-    ctx.fillRect(0, 0, 256, 96);
-    ctx.translate(256, 0);
-    ctx.scale(-1, 1);
-    ctx.fillStyle = "#5a5651";
-    ctx.font = `bold 40px ${MONO_FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(word, 128, 50);
-  });
-}
-
+/** The stamp's name, burnt into the wood above the handle. */
 function labelTexture(word: string) {
-  return makeCanvasTexture(256, 64, (ctx) => {
-    ctx.fillStyle = "#e9e1c9";
-    ctx.fillRect(0, 0, 256, 64);
-    ctx.strokeStyle = "#2a251d";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(3, 3, 250, 58);
-    ctx.fillStyle = "#1c1a16";
-    ctx.font = `bold 38px ${MONO_FONT}`;
+  return makeCanvasTexture(320, 80, (ctx) => {
+    ctx.clearRect(0, 0, 320, 80);
+    ctx.fillStyle = ctx.strokeStyle = "#140a04";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(word, 128, 34);
+    ctx.lineWidth = 4;
+    fitText(ctx, word, 300, 56, MONO_FONT);
+    ctx.fillText(word, 160, 43);
+    ctx.strokeText(word, 160, 43);
   });
 }
 
@@ -163,7 +147,7 @@ function labelTexture(word: string) {
 let woodTex: THREE.CanvasTexture | null = null;
 function wood() {
   return (woodTex ??= makeCanvasTexture(256, 256, (ctx) => {
-    ctx.fillStyle = "#7a5232";
+    ctx.fillStyle = "#a57448";
     ctx.fillRect(0, 0, 256, 256);
     for (let x = 0; x < 256; x += 2) {
       const v = Math.sin(x * 0.11) * 0.5 + Math.sin(x * 0.037 + 1.3) * 0.5;
@@ -182,15 +166,13 @@ interface StampMove {
   fired: boolean;
 }
 
-function Stamp({ verdict, held, move, active, onPick }: { verdict: Verdict; held: boolean; move: React.RefObject<StampMove | null>; active: boolean; onPick(): void }) {
-  const rubber = useMemo(() => rubberTexture(WORD[verdict]), [verdict]);
+function Stamp({ verdict, move, active, onPick }: { verdict: Verdict; move: React.RefObject<StampMove | null>; active: boolean; onPick(): void }) {
   const label = useMemo(() => labelTexture(WORD[verdict]), [verdict]);
   const g = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     const grp = g.current;
     if (!grp) return;
-    // In hand: lifted off its rest and pulled towards the sheet.
-    const home = held ? new THREE.Vector3(STAMP_X - 0.014, STAMP_Y[verdict] + 0.008, 0.035) : new THREE.Vector3(STAMP_X, STAMP_Y[verdict], 0);
+    const home = new THREE.Vector3(STAMP_X, STAMP_Y[verdict], 0);
     const m = move.current;
     let target = home;
     if (m && m.verdict === verdict) {
@@ -204,29 +186,24 @@ function Stamp({ verdict, held, move, active, onPick }: { verdict: Verdict; held
   });
   return (
     <group ref={g} position={[STAMP_X, STAMP_Y[verdict], 0]} onClick={onPart(active, onPick)} {...hoverProps(active)}>
-      {/* Rubber block on a wooden mount, handle pointing out of the module */}
-      <mesh position={[0, 0, 0.003]}>
-        <boxGeometry args={[0.064, 0.022, 0.004]} />
-        <meshStandardMaterial attach="material-0" color="#2a2826" roughness={0.9} />
-        <meshStandardMaterial attach="material-1" color="#2a2826" roughness={0.9} />
-        <meshStandardMaterial attach="material-2" color="#2a2826" roughness={0.9} />
-        <meshStandardMaterial attach="material-3" color="#2a2826" roughness={0.9} />
-        <meshStandardMaterial attach="material-4" color="#2a2826" roughness={0.9} />
-        <meshStandardMaterial attach="material-5" map={rubber} roughness={0.9} />
+      {/* Rubber pad on a tall wooden block; the handle stands in the middle, the name is written above it */}
+      <mesh position={[0, 0, 0.002]}>
+        <boxGeometry args={[0.06, 0.052, 0.004]} />
+        <meshStandardMaterial color="#2a2826" roughness={0.9} />
       </mesh>
-      <RoundedBox args={[0.068, 0.026, 0.01]} radius={0.002} smoothness={2} position={[0, 0, 0.01]}>
+      <RoundedBox args={[0.064, 0.056, 0.012]} radius={0.0025} smoothness={2} position={[0, 0, 0.01]}>
         <Wood />
       </RoundedBox>
-      <mesh position={[-0.008, 0, 0.0151]}>
-        <planeGeometry args={[0.046, 0.0115]} />
-        <meshStandardMaterial map={label} roughness={0.8} />
+      <mesh position={[0, 0.0175, 0.0161]}>
+        <planeGeometry args={[0.058, 0.0145]} />
+        <meshStandardMaterial map={label} transparent roughness={0.8} />
       </mesh>
-      <mesh position={[0.025, 0, 0.024]} rotation={[Math.PI / 2, 0, 0]}>
-        <RCyl args={[0.006, 0.0075, 0.02, 0.002, 20]} />
+      <mesh position={[0, 0, 0.026]} rotation={[Math.PI / 2, 0, 0]}>
+        <RCyl args={[0.0055, 0.0072, 0.022, 0.002, 20]} />
         <Wood shade="#d9cfc4" />
       </mesh>
-      <mesh position={[0.025, 0, 0.037]}>
-        <sphereGeometry args={[0.0085, 20, 14]} />
+      <mesh position={[0, 0, 0.04]}>
+        <sphereGeometry args={[0.0095, 20, 14]} />
         <Wood shade="#d9cfc4" />
       </mesh>
     </group>
@@ -237,7 +214,6 @@ export function OrdersBombView({ state, onAction, active }: BombViewProps<Orders
   const order = state.sheets[state.current]![state.copy]!;
   const imprint = state.solved ? (state.stamped.at(-1) ?? null) : null;
   const tex = useMemo(() => sheetTexture(order, imprint, false), [order, imprint]);
-  const [held, setHeld] = useState<Verdict | null>(null);
   const [close, setClose] = useState(false);
   const move = useRef<StampMove | null>(null);
 
@@ -299,12 +275,6 @@ export function OrdersBombView({ state, onAction, active }: BombViewProps<Orders
 
   const clickSheet = () => {
     if (state.solved || move.current) return;
-    if (held) {
-      setClose(false);
-      move.current = { verdict: held, t: 0, fired: false };
-      setHeld(null);
-      return;
-    }
     setClose((c) => !c);
   };
 
@@ -340,13 +310,13 @@ export function OrdersBombView({ state, onAction, active }: BombViewProps<Orders
         <Stamp
           key={v}
           verdict={v}
-          held={held === v}
           move={move}
           active={active && !state.solved}
           onPick={() => {
             if (move.current) return;
-            playToggle();
-            setHeld((h) => (h === v ? null : v));
+            // One click: the stamp goes to the sheet and stamps it.
+            setClose(false);
+            move.current = { verdict: v, t: 0, fired: false };
           }}
         />
       ))}

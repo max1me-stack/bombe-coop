@@ -3,17 +3,31 @@ import { RoundedBox } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { playLever, playToggle } from "../../audio/sfx";
-import { MONO_FONT, makeCanvasTexture, makeWornStencil } from "../../three/textures";
-import { RCyl, Screw, Worn } from "../../three/wear";
+import {
+  MONO_FONT,
+  makeCanvasTexture,
+  makeWornStencil,
+} from "../../three/textures";
+import { RCyl, Worn } from "../../three/wear";
 import { ease, hoverProps, onPart, type BombViewProps } from "../view";
-import { FIGURES, figurePoint, POSITIONS, type Figure, type ScopeAction, type ScopeState } from "./logic";
+import {
+  FIGURES,
+  figurePoint,
+  POSITIONS,
+  type Figure,
+  type ScopeAction,
+  type ScopeState,
+} from "./logic";
 
 const SCREEN_R = 0.07;
 const SCREEN_POS: [number, number] = [-0.04, 0.02];
 const KNOB_X = 0.088;
-const KNOB_Y = { x: 0.075, y: 0.0 } as const;
+const KNOB_Y = { x: 0.04, y: -0.03 } as const;
+/** Switches are drawn a little smaller than first designed, to fit the label above each one. */
+const KNOB_SCALE = 0.87;
 /** Switch position n (1-6) → angle, spread over 150° around the top, clockwise. */
-const knobAngle = (n: number) => (((n - 1) / (POSITIONS - 1)) * 150 - 75) * (-Math.PI / 180);
+const knobAngle = (n: number) =>
+  (((n - 1) / (POSITIONS - 1)) * 150 - 75) * (-Math.PI / 180);
 const CIRCLE: Figure = { p: 1, q: 1, open: false };
 
 /** Engraved graticule, drawn once. The trace is drawn on top of it every frame. */
@@ -80,7 +94,10 @@ function Screen({ figure, solved }: { figure: Figure; solved: boolean }) {
         const u = k / 400;
         const [x, y] = figurePoint(f, u);
         // Tremble: a slow wobble of the amplitude plus a little noise along the trace.
-        const wob = 1 + 0.012 * Math.sin(time * 7 + u * 40) + (solved ? 0 : 0.008 * Math.sin(time * 23 + u * 311));
+        const wob =
+          1 +
+          0.012 * Math.sin(time * 7 + u * 40) +
+          (solved ? 0 : 0.008 * Math.sin(time * 23 + u * 311));
         const px = S / 2 + x * S * 0.33 * wob;
         const py = S / 2 - y * S * 0.33 * wob;
         if (k === 0) ctx.moveTo(px, py);
@@ -127,9 +144,27 @@ function knobDialTexture() {
   });
 }
 
-function Knob({ axis, value, active, onAction }: { axis: "x" | "y"; value: number; active: boolean; onAction(a: ScopeAction): void }) {
+function Knob({
+  axis,
+  value,
+  active,
+  onAction,
+}: {
+  axis: "x" | "y";
+  value: number;
+  active: boolean;
+  onAction(a: ScopeAction): void;
+}) {
   const dial = useMemo(knobDialTexture, []);
-  const label = useMemo(() => makeWornStencil(axis === "x" ? "VOIE X" : "VOIE Y", { width: 256, height: 64, seed: `voie${axis}` }), [axis]);
+  const label = useMemo(
+    () =>
+      makeWornStencil(axis === "x" ? "VOIE X" : "VOIE Y", {
+        width: 256,
+        height: 64,
+        seed: `voie${axis}`,
+      }),
+    [axis],
+  );
   const knob = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     const g = knob.current;
@@ -143,25 +178,48 @@ function Knob({ axis, value, active, onAction }: { axis: "x" | "y"; value: numbe
     });
   return (
     <group position={[KNOB_X, KNOB_Y[axis], 0]}>
-      <mesh position={[0, 0, 0.0008]}>
-        <circleGeometry args={[0.031, 48]} />
-        <meshStandardMaterial map={dial} roughness={0.6} />
-      </mesh>
-      {/* Bar knob: a skirt and a ridge with a white index line */}
-      <group ref={knob} rotation={[0, 0, knobAngle(value)]} onClick={turn(1)} onContextMenu={turn(-1)} {...hoverProps(active)}>
-        <mesh position={[0, 0, 0.005]} rotation={[Math.PI / 2, 0, 0]}>
-          <RCyl args={[0.017, 0.018, 0.008, 0.0015, 32]} />
-          <Worn kind="plastic" color="#151617" seed={`skirt${axis}`} roughness={0.4} />
+      <group scale={KNOB_SCALE}>
+        <mesh position={[0, 0, 0.0008]}>
+          <circleGeometry args={[0.031, 48]} />
+          <meshStandardMaterial map={dial} roughness={0.6} />
         </mesh>
-        <RoundedBox args={[0.009, 0.036, 0.012]} radius={0.003} smoothness={3} position={[0, 0, 0.012]}>
-          <Worn kind="plastic" color="#1b1c1d" seed={`ridge${axis}`} roughness={0.35} />
-        </RoundedBox>
-        <mesh position={[0, 0.011, 0.01805]}>
-          <planeGeometry args={[0.0016, 0.012]} />
-          <meshStandardMaterial color="#efeadb" roughness={0.6} />
-        </mesh>
+        {/* Bar knob: a skirt and a ridge with a white index line */}
+        <group
+          ref={knob}
+          rotation={[0, 0, knobAngle(value)]}
+          onClick={turn(1)}
+          onContextMenu={turn(-1)}
+          {...hoverProps(active)}
+        >
+          <mesh position={[0, 0, 0.005]} rotation={[Math.PI / 2, 0, 0]}>
+            <RCyl args={[0.017, 0.018, 0.008, 0.0015, 32]} />
+            <Worn
+              kind="plastic"
+              color="#151617"
+              seed={`skirt${axis}`}
+              roughness={0.4}
+            />
+          </mesh>
+          <RoundedBox
+            args={[0.009, 0.036, 0.012]}
+            radius={0.003}
+            smoothness={3}
+            position={[0, 0, 0.012]}
+          >
+            <Worn
+              kind="plastic"
+              color="#1b1c1d"
+              seed={`ridge${axis}`}
+              roughness={0.35}
+            />
+          </RoundedBox>
+          <mesh position={[0, 0.011, 0.01805]}>
+            <planeGeometry args={[0.0016, 0.012]} />
+            <meshStandardMaterial color="#efeadb" roughness={0.6} />
+          </mesh>
+        </group>
       </group>
-      <mesh position={[0, -0.039, 0.0006]}>
+      <mesh position={[0, 0.035, 0.0006]}>
         <planeGeometry args={[0.05, 0.0125]} />
         <meshStandardMaterial map={label} transparent roughness={0.85} />
       </mesh>
@@ -169,22 +227,41 @@ function Knob({ axis, value, active, onAction }: { axis: "x" | "y"; value: numbe
   );
 }
 
-export function ScopeBombView({ state, onAction, active }: BombViewProps<ScopeState, ScopeAction>) {
+export function ScopeBombView({
+  state,
+  onAction,
+  active,
+}: BombViewProps<ScopeState, ScopeAction>) {
   const figure = FIGURES[state.figure] ?? CIRCLE;
-  const syncLabel = useMemo(() => makeWornStencil("SYNCHRO", { width: 256, height: 64, seed: "synchro" }), []);
+  const syncLabel = useMemo(
+    () =>
+      makeWornStencil("SYNCHRO", { width: 256, height: 64, seed: "synchro" }),
+    [],
+  );
   const button = useRef<THREE.Mesh>(null);
   const pressT = useRef(0);
   useFrame((_, dt) => {
     pressT.current = Math.max(0, pressT.current - dt);
     if (button.current) {
       const target = pressT.current > 0 ? 0.004 : 0.009;
-      button.current.position.z += (target - button.current.position.z) * ease(30, dt);
+      button.current.position.z +=
+        (target - button.current.position.z) * ease(30, dt);
     }
   });
   const bezel = useMemo(() => {
     const R = SCREEN_R;
     const v = (r: number, h: number) => new THREE.Vector2(r, h);
-    const g = new THREE.LatheGeometry([v(R + 0.012, 0), v(R + 0.011, 0.004), v(R + 0.009, 0.012), v(R + 0.005, 0.014), v(R + 0.001, 0.012), v(R - 0.001, 0.004)], 96);
+    const g = new THREE.LatheGeometry(
+      [
+        v(R + 0.012, 0),
+        v(R + 0.011, 0.004),
+        v(R + 0.009, 0.012),
+        v(R + 0.005, 0.014),
+        v(R + 0.001, 0.012),
+        v(R - 0.001, 0.004),
+      ],
+      96,
+    );
     g.computeVertexNormals();
     return g;
   }, []);
@@ -196,13 +273,17 @@ export function ScopeBombView({ state, onAction, active }: BombViewProps<ScopeSt
         <mesh geometry={bezel} rotation={[Math.PI / 2, 0, 0]}>
           <Worn kind="metal" color="#2b2d30" seed="scopebezel" />
         </mesh>
-        {[45, 135, 225, 315].map((deg) => (
-          <Screw key={deg} position={[Math.cos((deg * Math.PI) / 180) * (SCREEN_R + 0.0075), Math.sin((deg * Math.PI) / 180) * (SCREEN_R + 0.0075), 0.0132]} size={0.0045} />
-        ))}
         <Screen figure={figure} solved={state.solved} />
         <mesh position={[0, 0, 0.009]}>
           <circleGeometry args={[SCREEN_R + 0.001, 64]} />
-          <meshPhysicalMaterial color="#ffffff" transparent opacity={0.08} roughness={0.05} clearcoat={1} clearcoatRoughness={0.03} />
+          <meshPhysicalMaterial
+            color="#ffffff"
+            transparent
+            opacity={0.08}
+            roughness={0.05}
+            clearcoat={1}
+            clearcoatRoughness={0.03}
+          />
         </mesh>
       </group>
 
@@ -210,7 +291,7 @@ export function ScopeBombView({ state, onAction, active }: BombViewProps<ScopeSt
       <Knob axis="y" value={state.y} active={active} onAction={onAction} />
 
       {/* SYNCHRO push button in a collar */}
-      <group position={[KNOB_X, -0.085, 0]}>
+      <group position={[KNOB_X, -0.078, 0]}>
         <mesh position={[0, 0, 0.003]} rotation={[Math.PI / 2, 0, 0]}>
           <RCyl args={[0.014, 0.015, 0.006, 0.0015, 32]} />
           <Worn kind="metal" color="#3a3c3f" seed="synccollar" />
@@ -227,7 +308,12 @@ export function ScopeBombView({ state, onAction, active }: BombViewProps<ScopeSt
           {...hoverProps(active)}
         >
           <RCyl args={[0.0105, 0.0105, 0.008, 0.0025, 32]} />
-          <Worn kind="plastic" color="#d8d2c0" seed="syncbtn" roughness={0.45} />
+          <Worn
+            kind="plastic"
+            color="#d8d2c0"
+            seed="syncbtn"
+            roughness={0.45}
+          />
         </mesh>
         <mesh position={[0, -0.024, 0.0006]}>
           <planeGeometry args={[0.05, 0.0125]} />

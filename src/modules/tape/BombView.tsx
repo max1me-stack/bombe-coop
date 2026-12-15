@@ -3,7 +3,7 @@ import { RoundedBox } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { playLever, playToggle } from "../../audio/sfx";
-import { MONO_FONT, makeCanvasTexture, makeWornStencil } from "../../three/textures";
+import { MONO_FONT, fitText, makeCanvasTexture, makeWornStencil } from "../../three/textures";
 import { RCyl, Screw, Worn } from "../../three/wear";
 import { ease, hoverProps, onPart, type BombViewProps } from "../view";
 import { CHANNELS, type Row, type TapeAction, type TapeState } from "./logic";
@@ -65,6 +65,29 @@ function endTexture(reversed: boolean) {
   });
 }
 
+/** Bevelled bezel with a rectangular opening, built once. */
+let frameGeo: THREE.ExtrudeGeometry | null = null;
+function frameGeometry() {
+  if (frameGeo) return frameGeo;
+  const rect = (w: number, h: number, r: number) => {
+    const s = new THREE.Shape();
+    s.moveTo(-w / 2 + r, -h / 2);
+    s.lineTo(w / 2 - r, -h / 2);
+    s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+    s.lineTo(w / 2, h / 2 - r);
+    s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+    s.lineTo(-w / 2 + r, h / 2);
+    s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+    s.lineTo(-w / 2, -h / 2 + r);
+    s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+    return s;
+  };
+  const outer = rect(WIN.w + 0.03, WIN.h + 0.024, 0.004);
+  outer.holes.push(rect(WIN.w, WIN.h, 0.0015));
+  frameGeo = new THREE.ExtrudeGeometry(outer, { depth: 0.005, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0015, bevelSegments: 3, curveSegments: 6 });
+  return frameGeo;
+}
+
 function TapeWindow({ rows, cursor, reversed }: { rows: Row[]; cursor: number; reversed: boolean }) {
   const textures = useMemo(() => [...rows.map((r) => rowTexture(r, reversed)), endTexture(reversed)], [rows, reversed]);
   // Only the row under the window is shown; on each crank step it slides in from below (or above).
@@ -95,17 +118,10 @@ function TapeWindow({ rows, cursor, reversed }: { rows: Row[]; cursor: number; r
           </mesh>
         ))}
       </group>
-      {/* Frame */}
-      {[
-        [0, WIN.h / 2 + 0.006, WIN.w + 0.03, 0.012],
-        [0, -WIN.h / 2 - 0.006, WIN.w + 0.03, 0.012],
-        [-WIN.w / 2 - 0.008, 0, 0.016, WIN.h],
-        [WIN.w / 2 + 0.008, 0, 0.016, WIN.h],
-      ].map(([x, y, w, h], i) => (
-        <RoundedBox key={i} args={[w!, h!, 0.008]} radius={0.0015} smoothness={2} position={[x!, y!, 0.006]}>
-          <Worn kind="metal" color="#2c2e30" seed={`tapeframe${i}`} />
-        </RoundedBox>
-      ))}
+      {/* Frame: one bevelled steel bezel around the window */}
+      <mesh geometry={frameGeometry()} position={[0, 0, 0.002]}>
+        <Worn kind="metal" color="#2c2e30" seed="tapeframe" />
+      </mesh>
       {/* Glass */}
       <mesh position={[0, 0, 0.0085]}>
         <planeGeometry args={[WIN.w, WIN.h]} />
@@ -136,21 +152,31 @@ function Crank({ cursor, active, onAction }: { cursor: number; active: boolean; 
       onAction({ type: "crank", delta });
     });
   return (
-    <group position={[0.098, WIN.y, 0]}>
+    <group position={[0.083, WIN.y, 0]}>
       <mesh position={[0, 0, 0.004]} rotation={[Math.PI / 2, 0, 0]}>
-        <RCyl args={[0.022, 0.024, 0.008, 0.002, 40]} />
+        <RCyl args={[0.015, 0.017, 0.008, 0.002, 40]} />
         <Worn kind="metal" color="#3b3d40" seed="crankhub" />
       </mesh>
       <group ref={arm} position={[0, 0, 0.009]} onClick={turn(1)} onContextMenu={turn(-1)} {...hoverProps(active)}>
-        <RoundedBox args={[0.008, 0.03, 0.005]} radius={0.002} smoothness={2} position={[0, 0.012, 0]}>
-          <Worn kind="brushed" color="#a7a399" seed="crankarm" />
-        </RoundedBox>
-        <mesh position={[0, 0.024, 0.009]} rotation={[Math.PI / 2, 0, 0]}>
-          <RCyl args={[0.0055, 0.0055, 0.016, 0.002, 20]} />
-          <Worn kind="plastic" color="#191919" seed="crankknob" roughness={0.4} />
-        </mesh>
+        {/* Arm, bent away from the panel so the handle clears the hub */}
+        <group rotation={[-0.32, 0, 0]}>
+          <RoundedBox args={[0.01, 0.042, 0.005]} radius={0.002} smoothness={2} position={[0, 0.019, 0]}>
+            <Worn kind="brushed" color="#a7a399" seed="crankarm" />
+          </RoundedBox>
+          <group position={[0, 0.036, 0]} rotation={[0.32, 0, 0]}>
+            {/* Spindle then a fat turned grip */}
+            <mesh position={[0, 0, 0.006]} rotation={[Math.PI / 2, 0, 0]}>
+              <RCyl args={[0.0028, 0.0028, 0.012, 0.0008, 14]} />
+              <Worn kind="brushed" color="#a7a399" seed="crankspindle" />
+            </mesh>
+            <mesh position={[0, 0, 0.022]} rotation={[Math.PI / 2, 0, 0]}>
+              <RCyl args={[0.0068, 0.0078, 0.026, 0.003, 22]} />
+              <Worn kind="plastic" color="#191919" seed="crankknob" roughness={0.4} />
+            </mesh>
+          </group>
+        </group>
         <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <RCyl args={[0.0065, 0.0065, 0.006, 0.0015, 20]} />
+          <RCyl args={[0.0075, 0.0075, 0.007, 0.0015, 20]} />
           <Worn kind="brushed" color="#a7a399" seed="crankboss" />
         </mesh>
       </group>
@@ -167,6 +193,22 @@ function keyCapTexture(label: string) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(label, 64, 68);
+  });
+}
+
+/** Wide PERFORER key: the texture has the key's own proportions, so the letters are not stretched. */
+function punchCapTexture() {
+  return makeCanvasTexture(256, 128, (ctx) => {
+    ctx.fillStyle = "#d9d3c1";
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = ctx.strokeStyle = "#1c1a16";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 3;
+    fitText(ctx, "PERFORER", 232, 52, MONO_FONT);
+    ctx.fillText("PERFORER", 128, 68);
+    ctx.strokeText("PERFORER", 128, 68);
   });
 }
 
@@ -258,7 +300,7 @@ function PunchedRow({ row, ok }: { row: Row; ok: boolean }) {
 }
 
 export function TapeBombView({ state, onAction, active }: BombViewProps<TapeState, TapeAction>) {
-  const punchLabel = useMemo(() => keyCapTexture("PERFORER"), []);
+  const punchLabel = useMemo(() => punchCapTexture(), []);
   const slotLabel = useMemo(() => makeWornStencil("BANDE D-5", { width: 256, height: 64, seed: "banded5" }), []);
   const punchKey = useRef<THREE.Group>(null);
   const pressT = useRef(0);
