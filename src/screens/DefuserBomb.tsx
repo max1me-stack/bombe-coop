@@ -130,7 +130,7 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
   };
 
   return (
-    <div className="bomb-screen">
+    <div className={`bomb-screen${game.status === "exploded" ? " exploding" : ""}`}>
       <BombScene
         bomb={bomb}
         timeText={timeText}
@@ -142,12 +142,21 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
         moduleStates={states.current}
         onModuleAction={onModuleAction}
         exploded={game.status === "exploded"}
+        locked={game.status !== "running"}
         onReady={onReady}
       />
       <div className={`power-up${ready ? " done" : ""}`} aria-hidden={ready}>
         <span>Mise sous tension…</span>
       </div>
       {flash > 0 && <div key={flash} className="strike-flash" aria-hidden />}
+      {game.status === "exploded" && (
+        // Full-screen blast over everything: flash, fireball, then the smoke fills the screen before the end menu.
+        <div className="blast" aria-hidden style={{ ["--blast-ms" as string]: `${EXPLODED_DELAY_MS}ms` }}>
+          <div className="blast-fire" />
+          <div className="blast-flash" />
+          <div className="blast-smoke" />
+        </div>
+      )}
       {game.status !== "running" && (
         <div className={`end-banner ${game.status}`}>{game.status === "defused" ? "✓ DÉSAMORCÉE" : "✕ EXPLOSION"}</div>
       )}

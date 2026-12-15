@@ -4,7 +4,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { playLever, playToggle } from "../../audio/sfx";
 import { MONO_FONT, fitText, makeCanvasTexture, makeWornStencil } from "../../three/textures";
-import { RCyl, Screw, Worn } from "../../three/wear";
+import { RCyl, Worn } from "../../three/wear";
 import { ease, hoverProps, onPart, type BombViewProps } from "../view";
 import { CHANNELS, type Row, type TapeAction, type TapeState } from "./logic";
 
@@ -159,11 +159,11 @@ function Crank({ cursor, active, onAction }: { cursor: number; active: boolean; 
       </mesh>
       <group ref={arm} position={[0, 0, 0.009]} onClick={turn(1)} onContextMenu={turn(-1)} {...hoverProps(active)}>
         {/* Arm, bent away from the panel so the handle clears the hub */}
-        <group rotation={[-0.32, 0, 0]}>
+        <group rotation={[0.32, 0, 0]}>
           <RoundedBox args={[0.01, 0.042, 0.005]} radius={0.002} smoothness={2} position={[0, 0.019, 0]}>
             <Worn kind="brushed" color="#a7a399" seed="crankarm" />
           </RoundedBox>
-          <group position={[0, 0.036, 0]} rotation={[0.32, 0, 0]}>
+          <group position={[0, 0.036, 0]} rotation={[-0.32, 0, 0]}>
             {/* Spindle then a fat turned grip */}
             <mesh position={[0, 0, 0.006]} rotation={[Math.PI / 2, 0, 0]}>
               <RCyl args={[0.0028, 0.0028, 0.012, 0.0008, 14]} />
@@ -364,7 +364,6 @@ export function TapeBombView({ state, onAction, active }: BombViewProps<TapeStat
         <Worn kind="metal" color="#2c2e30" seed="punchslot" />
       </RoundedBox>
       {last && <PunchedRow row={last.row} ok={last.ok} />}
-      <Screw position={[0.098, -0.095, 0.001]} size={0.006} />
     </group>
   );
 }

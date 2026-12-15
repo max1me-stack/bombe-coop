@@ -22,9 +22,9 @@ import {
 const SCREEN_R = 0.07;
 const SCREEN_POS: [number, number] = [-0.04, 0.02];
 const KNOB_X = 0.088;
-const KNOB_Y = { x: 0.04, y: -0.03 } as const;
+const KNOB_Y = { x: 0.046, y: -0.028 } as const;
 /** Switches are drawn a little smaller than first designed, to fit the label above each one. */
-const KNOB_SCALE = 0.87;
+const KNOB_SCALE = 0.95;
 /** Switch position n (1-6) → angle, spread over 150° around the top, clockwise. */
 const knobAngle = (n: number) =>
   (((n - 1) / (POSITIONS - 1)) * 150 - 75) * (-Math.PI / 180);
@@ -219,7 +219,7 @@ function Knob({
           </mesh>
         </group>
       </group>
-      <mesh position={[0, 0.035, 0.0006]}>
+      <mesh position={[0, 0.0375, 0.0006]}>
         <planeGeometry args={[0.05, 0.0125]} />
         <meshStandardMaterial map={label} transparent roughness={0.85} />
       </mesh>

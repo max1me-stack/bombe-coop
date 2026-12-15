@@ -13,6 +13,8 @@ import { Timer } from "./Timer";
 export const slotKey = (s: Slot) => `${s.face}:${s.position}`;
 
 interface CrateProps {
+  /** Game over: modules no longer react to clicks. */
+  locked?: boolean;
   bomb: Bomb;
   timeText: string;
   strikes: number;
@@ -206,7 +208,7 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
       {regular && status && <StatusLamp texture={status} solved={solved} position={[corner - 0.002, corner - 0.002, 0.0098]} />}
       {def && c.kind === "module" && (
         <group position={[0, 0, 0.010]}>
-          <ModuleHost moduleId={c.moduleId} index={c.index} state={props.moduleStates[c.index]} onModuleAction={props.onModuleAction} active={active && !solved} />
+          <ModuleHost moduleId={c.moduleId} index={c.index} state={props.moduleStates[c.index]} onModuleAction={props.onModuleAction} active={active && !solved && !props.locked} />
         </group>
       )}
     </group>

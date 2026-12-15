@@ -8,8 +8,8 @@ import { CRATE } from "./layout";
 /** How long the blast lasts, in seconds. */
 export const EXPLOSION_S = 1.7;
 
-const FIRE = 170;
-const SMOKE = 120;
+const FIRE = 320;
+const SMOKE = 200;
 
 /** Soft round puff used by both the flames and the dust. */
 function puffTexture(): THREE.CanvasTexture {
@@ -62,8 +62,8 @@ function cloud(n: number, seed: string, speed: number, maxDelay: number): Cloud 
 /** Flames and dust bursting out of the crate, plus a flash. Mounted when the bomb goes off. */
 export function Explosion() {
   const tex = useMemo(puffTexture, []);
-  const fire = useMemo(() => cloud(FIRE, "fire", 1.6, 0.25), []);
-  const smoke = useMemo(() => cloud(SMOKE, "smoke", 0.7, 0.5), []);
+  const fire = useMemo(() => cloud(FIRE, "fire", 2.6, 0.25), []);
+  const smoke = useMemo(() => cloud(SMOKE, "smoke", 1.1, 0.5), []);
   const fireMat = useRef<THREE.PointsMaterial>(null);
   const smokeMat = useRef<THREE.PointsMaterial>(null);
   const flash = useRef<THREE.PointLight>(null);
@@ -101,12 +101,12 @@ export function Explosion() {
       o.splice(0, 3, v, v * 0.95, v * 0.88);
     });
     const p = Math.min(1, t / EXPLOSION_S);
-    if (fireMat.current) fireMat.current.size = 0.35 + p * 0.6;
+    if (fireMat.current) fireMat.current.size = 0.6 + p * 1.4;
     if (smokeMat.current) {
-      smokeMat.current.size = 0.6 + p * 1.4;
+      smokeMat.current.size = 1 + p * 2.4;
       smokeMat.current.opacity = Math.min(1, t * 6) * (1 - p) * 0.85;
     }
-    if (flash.current) flash.current.intensity = 60 * Math.exp(-t * 5);
+    if (flash.current) flash.current.intensity = 140 * Math.exp(-t * 4);
   });
 
   return (

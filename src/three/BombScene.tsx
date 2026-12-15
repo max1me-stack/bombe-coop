@@ -21,6 +21,8 @@ export interface BombSceneProps {
   bomb: Bomb;
   /** The bomb went off: play the blast. */
   exploded?: boolean;
+  /** Game over: no module reacts any more. */
+  locked?: boolean;
   /** Called once every material is compiled and the first frame is drawn. */
   onReady?(): void;
   timeText: string;
@@ -194,6 +196,7 @@ export function BombScene(props: BombSceneProps) {
         onSelectSlot={(s: Slot) => onSelect(slotKey(s))}
         moduleStates={props.moduleStates}
         onModuleAction={props.onModuleAction}
+        locked={props.locked}
       />
       <Bench />
       {props.exploded && <Explosion />}
