@@ -4,9 +4,10 @@ import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Bomb, Slot } from "../core/types";
 import { getModule } from "../modules/registry";
+import { Rng } from "../core/rng";
 import { enableShadows, RCyl, Screw, Worn } from "./wear";
 import { CRATE, SLOT_SIZE, slotPlacement } from "./layout";
-import { makeCanvasTexture, makePaintTextures, makePlateTexture, makeStencilTexture } from "./textures";
+import { erode, makeCanvasTexture, makePaintTextures, makePlateTexture, makeStencilTexture, MONO_FONT, stampText } from "./textures";
 import { Timer } from "./Timer";
 
 export const slotKey = (s: Slot) => `${s.face}:${s.position}`;
@@ -217,24 +218,153 @@ function Cells({ count }: { count: number }) {
     [-0.21, 0.08],
     [-0.21, -0.08],
   ];
-  const label = useMemo(() => makePlateTexture(["CELLULE", "1,5 V"], { width: 256, height: 128, bg: "#b9a978", fg: "#1c1a14" }), []);
+  const label = useMemo(cellLabelTexture, []);
+  const R = 0.022;
   return (
     <group position={[-CRATE.w / 2, 0, 0]}>
       {spots.slice(0, count).map(([y, z], i) => (
         <group key={i} position={[-0.03, y, z]}>
-          {/* Holder */}
-          <mesh position={[0.012, 0, 0]} castShadow>
-            <boxGeometry args={[0.02, 0.06, 0.15]} />
+          {/* Base strip screwed to the wall */}
+          <RoundedBox args={[0.006, 0.034, 0.15]} radius={0.0015} smoothness={2} position={[0.027, 0, 0]}>
             <Worn kind="metal" color={darkSteel.color} seed={`holder${i}`} />
-          </mesh>
-          {/* Cell (cylinder along z) */}
-          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <RCyl args={[0.022, 0.022, 0.12, 0.004, 32]} />
+          </RoundedBox>
+          {/* Two spring clips hugging the cell */}
+          {[-0.042, 0.042].map((cz) => (
+            <mesh key={cz} position={[0.004, 0, cz]} rotation={[0, 0, Math.PI / 2]}>
+              <torusGeometry args={[R + 0.0016, 0.0016, 10, 40, Math.PI * 1.25]} />
+              <Worn kind="brushed" color="#9b978c" seed={`clip${i}${cz}`} />
+            </mesh>
+          ))}
+          {/* Cell (cylinder along z) with a printed paper sleeve wrapped on it */}
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <RCyl args={[R, R, 0.12, 0.004, 32]} />
             <Worn kind="metal" color="#6b6248" seed={`cell${i}`} metalness={0.5} roughness={0.5} repeat={[1, 2]} />
           </mesh>
-          <Decal texture={label} size={[0.08, 0.035]} position={[-0.0225, 0, 0]} rotation={[0, -Math.PI / 2, 0]} transparent={false} />
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[R + 0.0004, R + 0.0004, 0.08, 48, 1, true, (3 * Math.PI) / 2 - 0.8, 1.6]} />
+            <meshStandardMaterial map={label} roughness={0.85} />
+          </mesh>
+          {/* Brass terminals at both ends */}
+          {[-1, 1].map((k) => (
+            <mesh key={k} position={[0, 0, k * 0.0615]} rotation={[Math.PI / 2, 0, 0]}>
+              <RCyl args={[0.006, 0.006, 0.004, 0.0012, 20]} />
+              <Worn kind="brushed" color="#b99a55" seed={`term${i}${k}`} />
+            </mesh>
+          ))}
         </group>
       ))}
+    </group>
+  );
+}
+
+/** Paper sleeve of a cell. Canvas x runs around the cell, y along its axis: the text is drawn turned. */
+function cellLabelTexture(): THREE.CanvasTexture {
+  return makeCanvasTexture(256, 512, (ctx) => {
+    ctx.fillStyle = "#b9a978";
+    ctx.fillRect(0, 0, 256, 512);
+    const rng = new Rng("cell-label");
+    for (let i = 0; i < 20; i++) {
+      const x = rng.next() * 256;
+      const y = rng.next() * 512;
+      const r = 10 + rng.next() * 40;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(90,70,30,${0.08 + rng.next() * 0.12})`);
+      g.addColorStop(1, "rgba(90,70,30,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.save();
+    ctx.translate(128, 256);
+    ctx.rotate(-Math.PI / 2);
+    ctx.strokeStyle = "rgba(28,26,20,0.85)";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(-230, -100, 460, 200);
+    ctx.fillStyle = "#1c1a14";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `bold 64px ${MONO_FONT}`;
+    ctx.fillText("CELLULE", 0, -34);
+    ctx.fillText("1,5 V", 0, 44);
+    ctx.restore();
+    erode(ctx, 256, 512, rng, 0.4);
+  });
+}
+
+/**
+ * Security seal: a wire threaded through two eyelets screwed into the side, its ends crimped into a lead
+ * disc stamped with a number. Broken: the wire is cut, one end hangs from its eyelet, the seal dangles.
+ */
+function Seal({ number, broken, position }: { number: number; broken: boolean; position: [number, number, number] }) {
+  const face = useMemo(
+    () =>
+      makeCanvasTexture(128, 128, (ctx) => {
+        ctx.fillStyle = "#7b7c7e";
+        ctx.fillRect(0, 0, 128, 128);
+        const rng = new Rng(`lead${number}`);
+        for (let i = 0; i < 600; i++) {
+          ctx.fillStyle = `rgba(${rng.next() > 0.5 ? "255,255,255" : "0,0,0"},${rng.next() * 0.12})`;
+          ctx.fillRect(rng.next() * 128, rng.next() * 128, 2, 2);
+        }
+        // Jaw marks of the sealing pliers.
+        ctx.strokeStyle = "rgba(0,0,0,0.25)";
+        ctx.lineWidth = 2;
+        for (let y = 18; y < 128; y += 14) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(128, y);
+          ctx.stroke();
+        }
+        stampText(ctx, String(number), 64, 68, 64);
+      }),
+    [number],
+  );
+  const wire = useMemo(() => {
+    const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const tube = (pts: THREE.Vector3[], closed = false) =>
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed, "centripetal"), 64, 0.0009, 6, closed);
+    if (!broken) {
+      // One loop: through the left eyelet, over to the right one, down into the seal and back.
+      return [tube([V(0.03, 0.03, 0.009), V(0, 0.034, 0.008), V(-0.03, 0.03, 0.009), V(-0.016, 0.004, 0.012), V(-0.003, -0.012, 0.013), V(0.003, -0.012, 0.013), V(0.016, 0.004, 0.012)], true)];
+    }
+    return [
+      // Cut end hanging from the left eyelet.
+      tube([V(-0.03, 0.03, 0.009), V(-0.034, 0.016, 0.011), V(-0.031, 0.002, 0.01), V(-0.026, -0.006, 0.008)]),
+      // The rest still through the right eyelet, the seal hanging at its end.
+      tube([V(0.03, 0.03, 0.009), V(0.033, 0.012, 0.012), V(0.028, -0.01, 0.012), V(0.021, -0.026, 0.012)]),
+    ];
+  }, [broken]);
+  const sealPos: [number, number, number] = broken ? [0.019, -0.038, 0.012] : [0, -0.022, 0.012];
+  return (
+    <group position={position}>
+      {[-0.03, 0.03].map((x) => (
+        <group key={x} position={[x, 0.03, 0]}>
+          {/* Screw-in eyelet: shank boss and ring standing out of the wall */}
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.002]}>
+            <RCyl args={[0.0028, 0.0034, 0.004, 0.001, 16]} />
+            <Worn kind="metal" color="#8a8780" seed={`eyeboss${x}${number}`} />
+          </mesh>
+          <mesh position={[0, 0, 0.009]} rotation={[0, Math.PI / 2, 0]}>
+            <torusGeometry args={[0.0042, 0.0012, 10, 24]} />
+            <Worn kind="brushed" color="#a8a59c" seed={`eye${x}${number}`} />
+          </mesh>
+        </group>
+      ))}
+      {wire.map((g, k) => (
+        <mesh key={k} geometry={g}>
+          <Worn kind="brushed" color="#b4b1a8" seed={`wire${number}${k}`} repeat={[6, 1]} />
+        </mesh>
+      ))}
+      <group position={sealPos} rotation={broken ? [0, 0, 0.5] : [0, 0, 0]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          {/* Lead: soft metal crushed by the pliers, so a fat fillet and a dull finish */}
+          <RCyl args={[0.011, 0.012, 0.007, 0.0028, 32]} />
+          <Worn kind="metal" color="#7b7c7e" seed={`seal${number}`} metalness={0.45} roughness={0.7} />
+        </mesh>
+        <mesh position={[0, 0, 0.0036]}>
+          <circleGeometry args={[0.0088, 32]} />
+          <meshStandardMaterial map={face} metalness={0.45} roughness={0.7} />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -245,48 +375,16 @@ function RightSide({ bomb }: { bomb: Bomb }) {
     () => makePlateTexture(["PLAQUE DE FABRICATION", `USINE ${bomb.info.plate.factory}`, `ANNÉE ${bomb.info.plate.year}`], { width: 512, height: 256 }),
     [bomb],
   );
-  const sealTextures = useMemo(
-    () => bomb.info.seals.map((s) => makePlateTexture([String(s.number)], { width: 128, height: 128, bg: "#77787a", fg: "#1a1a1a" })),
-    [bomb],
-  );
   const zs = [0.13, 0, -0.13];
   return (
     <group position={[CRATE.w / 2, 0, 0]}>
       <Decal texture={plate} size={[0.24, 0.12]} position={[0.003, -0.02, 0]} rotation={[0, Math.PI / 2, 0]} transparent={false} />
-      {bomb.info.seals.map((seal, i) => {
-        const tex = sealTextures[i];
-        const z = zs[i] ?? 0;
-        return (
-          <group key={seal.number} position={[0.015, -0.19, z]}>
-            {/* Wire through two eyelets: intact = continuous, broken = cut with a gap and a dangling seal. */}
-            {seal.broken ? (
-              <>
-                <mesh position={[0, 0.05, -0.025]} rotation={[0.5, 0, 0]}>
-                  <cylinderGeometry args={[0.0018, 0.0018, 0.045, 8]} />
-                  <Worn kind="brushed" color="#b0b0b0" seed="wire" repeat={[1, 4]} />
-                </mesh>
-                <mesh position={[0, 0.05, 0.03]} rotation={[-0.3, 0, 0]}>
-                  <cylinderGeometry args={[0.0018, 0.0018, 0.03, 8]} />
-                  <Worn kind="brushed" color="#b0b0b0" seed="wire" repeat={[1, 4]} />
-                </mesh>
-              </>
-            ) : (
-              <mesh position={[0, 0.045, 0]}>
-                <torusGeometry args={[0.035, 0.0018, 8, 24, Math.PI]} />
-                <Worn kind="brushed" color="#b0b0b0" seed="wire" repeat={[1, 4]} />
-              </mesh>
-            )}
-            <group position={seal.broken ? [0.0, -0.025, 0.01] : [0, 0, 0]} rotation={seal.broken ? [0.6, 0, 0.3] : [0, 0, 0]}>
-              <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-                {/* Lead seal: soft metal, crushed by the pliers, so a fat fillet and a dull finish */}
-                <RCyl args={[0.021, 0.0225, 0.012, 0.0045, 32]} />
-                <Worn kind="metal" color="#7b7c7e" seed={`seal${i}`} metalness={0.45} roughness={0.7} />
-              </mesh>
-              {tex && <Decal texture={tex} size={[0.026, 0.026]} position={[0.0065, 0, 0]} rotation={[0, Math.PI / 2, 0]} transparent={false} />}
-            </group>
-          </group>
-        );
-      })}
+      {/* The side faces +x: this frame turns it so +z points out of the side, like a module face */}
+      <group rotation={[0, Math.PI / 2, 0]}>
+        {bomb.info.seals.map((seal, i) => (
+          <Seal key={seal.number} number={seal.number} broken={seal.broken} position={[-(zs[i] ?? 0), -0.165, 0]} />
+        ))}
+      </group>
     </group>
   );
 }

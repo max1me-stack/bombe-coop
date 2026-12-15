@@ -89,7 +89,10 @@ function plateTexture() {
 }
 
 /** Finger wheel: a real plate with ten drilled holes and rounded edges. */
+/** Built once and shared by every dial on the bomb: triangulating the drilled plate is the costly part. */
+let wheelCache: THREE.ExtrudeGeometry | null = null;
 function wheelGeometry(): THREE.ExtrudeGeometry {
+  if (wheelCache) return wheelCache;
   const shape = new THREE.Shape();
   shape.absarc(0, 0, DIAL_R * 0.97, 0, Math.PI * 2, false);
   DIGITS.forEach((_, k) => {
@@ -98,18 +101,20 @@ function wheelGeometry(): THREE.ExtrudeGeometry {
     hole.absarc(Math.cos(a) * DIAL_R * HOLE_RING, Math.sin(a) * DIAL_R * HOLE_RING, DIAL_R * HOLE_R, 0, Math.PI * 2, true);
     shape.holes.push(hole);
   });
-  return new THREE.ExtrudeGeometry(shape, {
+  wheelCache = new THREE.ExtrudeGeometry(shape, {
     depth: 0.0065,
     bevelEnabled: true,
     bevelThickness: 0.0008,
     bevelSize: 0.0008,
-    bevelSegments: 6,
-    curveSegments: 128,
+    bevelSegments: 3,
+    curveSegments: 40, // per arc: the holes are small, smooth shading hides the facets
   });
+  return wheelCache;
 }
 
 /** Handset: a moulded handle bowed towards the panel, thicker towards both cups. */
 const HANDSET_END = 0.064;
+let handleCache: THREE.TubeGeometry | null = null;
 const CUP_FLOOR = 0.0145; // depth of the grille floor along the cup axis
 const CUP_INNER = 0.0138;
 
@@ -243,6 +248,12 @@ function grilleTextures(kind: "ear" | "mouth") {
 const COIL_END: [number, number] = [-0.022, -0.112];
 
 /** Coiled handset cord: a helix wound around a sagging centre line. `lift` = handset raised off its forks. */
+let coilCache: { rest: THREE.TubeGeometry; lifted: THREE.TubeGeometry } | null = null;
+function sharedCoils() {
+  coilCache ??= { rest: coilGeometry(0), lifted: coilGeometry(0.045) };
+  return coilCache;
+}
+
 function coilGeometry(lift: number): THREE.TubeGeometry {
   const a = new THREE.Vector3(0.0, -HANDSET_END - 0.012, 0.012 + 0.012 + lift);
   const b = new THREE.Vector3(COIL_END[0], COIL_END[1], 0.004);
@@ -320,8 +331,8 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
   const plate = useMemo(plateTexture, []);
   const card = useMemo(cardTexture, []);
   const wheelGeo = useMemo(wheelGeometry, []);
-  const handleGeo = useMemo(handleGeometry, []);
-  const coil = useMemo(() => ({ rest: coilGeometry(0), lifted: coilGeometry(0.045) }), []);
+  const handleGeo = useMemo(() => (handleCache ??= handleGeometry()), []);
+  const coil = useMemo(sharedCoils, []);
   const mark = useMemo(markTextures, []);
   const cupGeo = useMemo(cupGeometry, []);
   const grilles = useMemo(() => ({ ear: grilleTextures("ear"), mouth: grilleTextures("mouth") }), []);
