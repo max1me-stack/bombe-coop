@@ -145,30 +145,84 @@ body {
 .toc-meta { color: var(--muted); line-height: 1.6; }
 .manual-toc hr { border: 0; border-top: 1px dashed #4a4036; width: 100%; }
 
+.sheets { padding: 32px 0 64px; }
 .paper {
-  position: relative; margin: 32px auto; width: min(860px, calc(100% - 48px)); padding: 56px 64px;
+  position: relative; margin: 0 auto 40px; width: min(860px, calc(100% - 48px)); padding: 64px 64px 56px 84px;
   background:
-    radial-gradient(ellipse at 20% 10%, rgba(255, 255, 255, 0.35), transparent 60%),
-    radial-gradient(ellipse at 80% 90%, rgba(150, 110, 50, 0.18), transparent 55%),
-    var(--paper);
+    radial-gradient(ellipse at 15% 8%, rgba(255, 252, 240, 0.45), transparent 55%),
+    radial-gradient(ellipse at 85% 95%, rgba(150, 105, 45, 0.22), transparent 60%),
+    linear-gradient(90deg, rgba(120, 90, 40, 0.12), transparent 4%, transparent 96%, rgba(120, 90, 40, 0.12)),
+    var(--paper-tex, none), var(--paper);
   color: var(--ink); font-family: var(--mono); font-size: 16px; line-height: 1.55;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+  /* Typewriter ink: the letters bleed slightly into the paper. */
+  text-shadow: 0 0 0.6px rgba(42, 37, 29, 0.55), 0.3px 0 0 rgba(42, 37, 29, 0.25);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15), 0 14px 40px rgba(0, 0, 0, 0.55);
 }
+/* A fold across the sheet */
+.paper::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.25), transparent);
+}
+/* Coffee ring on one sheet */
+.paper.stained::before {
+  content: ""; position: absolute; right: 60px; top: 120px; width: 150px; height: 140px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, transparent 84%, rgba(120, 70, 25, 0.22) 90%, rgba(120, 70, 25, 0.08) 96%, transparent 100%),
+    radial-gradient(closest-side, rgba(140, 90, 40, 0.06), transparent);
+  transform: rotate(-12deg);
+}
+.running-head {
+  position: absolute; top: 22px; left: 84px; right: 64px; display: flex; justify-content: space-between;
+  font-size: 11px; letter-spacing: 0.12em; opacity: 0.75; border-bottom: 1px solid rgba(42, 37, 29, 0.35); padding-bottom: 4px;
+}
+.folio { text-align: center; font-size: 12px; letter-spacing: 0.2em; margin-top: 36px; opacity: 0.8; }
+.punch { position: absolute; left: 26px; width: 18px; height: 18px; border-radius: 50%; background: #2b2620; box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(120, 90, 40, 0.25); }
+.punch-top { top: 22%; }
+.punch-bottom { bottom: 22%; }
 .paper-header { text-align: center; border-bottom: 2px solid var(--ink); padding-bottom: 18px; margin-bottom: 28px; position: relative; }
 .paper-header p { margin: 4px 0; letter-spacing: 0.08em; font-size: 13px; }
+.paper-header s { text-decoration-thickness: 2px; }
+.copy-no { font-size: 12px !important; opacity: 0.8; }
 .paper h1 { font-size: 34px; margin: 6px 0; letter-spacing: 0.06em; text-transform: uppercase; }
 .paper h2 { font-size: 21px; text-transform: uppercase; border-bottom: 1px solid var(--ink); padding-bottom: 4px; margin-top: 40px; }
 .paper h3 { font-size: 17px; text-transform: uppercase; margin-top: 24px; }
 .paper table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
 .paper th, .paper td { border: 1px solid var(--ink); padding: 8px 10px; vertical-align: top; text-align: left; }
 .paper th { background: rgba(42, 37, 29, 0.08); }
+
+/* Rubber stamps: double border, uneven ink through a worn mask */
 .stamp {
-  position: absolute; top: -18px; right: -24px; transform: rotate(9deg);
-  border: 3px double #9b2a1d; color: #9b2a1d; padding: 4px 12px; font-weight: bold; letter-spacing: 0.15em;
-  opacity: 0.8; font-size: 15px;
+  position: absolute; display: inline-block; padding: 4px 14px; font-weight: bold; letter-spacing: 0.18em; font-size: 16px;
+  border: 3px double currentColor; border-radius: 3px; text-shadow: none; mix-blend-mode: multiply; pointer-events: none;
+  -webkit-mask-image: var(--grunge); mask-image: var(--grunge); -webkit-mask-size: 180px; mask-size: 180px;
 }
-.pencil { font-family: "Segoe Print", "Comic Sans MS", cursive; color: #555046; transform: rotate(-1.5deg); margin-left: 24px; }
+.stamp-red { color: rgba(160, 38, 24, 0.85); }
+.stamp-blue { color: rgba(30, 55, 120, 0.75); }
+.stamp-cover { top: 0; right: -40px; transform: rotate(9deg); font-size: 20px; }
+.stamp-date { bottom: 10px; left: -24px; transform: rotate(-6deg); font-size: 12px; }
+.stamp-checked { position: relative; display: table; margin: 24px 0 0 auto; transform: rotate(-4deg); font-size: 13px; }
+
+/* Pencil: graphite handwriting, a ring and an underline */
+.pencil {
+  font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; color: #5b5853; text-shadow: 0 0 0.4px rgba(60, 58, 55, 0.6);
+  transform: rotate(-1.5deg); margin-left: 24px; opacity: 0.9;
+}
+.pencil-corner { position: absolute; top: 46px; left: 96px; margin: 0; font-size: 13px; transform: rotate(-4deg); }
+.pencil-ring { padding: 0 4px; border: 1.5px solid rgba(85, 82, 78, 0.7); border-radius: 50% 45% 55% 40%; }
 .placeholder { color: #7a7060; font-style: italic; }
+
+/* Technical figures */
+.schematic { margin: 12px auto 18px; max-width: 420px; color: var(--ink); text-align: center; }
+.schematic svg { width: 100%; height: auto; display: block; }
+.schematic figcaption { font-size: 12px; margin-top: 4px; letter-spacing: 0.04em; }
+.schematic .legend { font-size: 11px; opacity: 0.85; }
+
+@media print {
+  .manual-screen { display: block; background: none; }
+  .manual-toc { display: none; }
+  .sheets { padding: 0; }
+  .paper { width: auto; margin: 0; box-shadow: none; transform: none !important; break-after: page; }
+  .punch, .paper::after, .paper.stained::before { display: none; }
+}
 
 /* ---------- Manual: module sections ---------- */
 .toc-sub { padding-left: 14px; font-size: 13px; color: var(--muted) !important; }

@@ -1,0 +1,140 @@
+import type { ReactNode } from "react";
+
+/**
+ * Technical drawings of each module, in ink, for the "Reconnaître le module" paragraph.
+ * Drawn in SVG with the ink colour of the manual. Decorative help only: the rules never depend on them.
+ */
+function Figure({ n, caption, legend, children, w = 320, h = 200 }: { n: string; caption: string; legend: string; children: ReactNode; w?: number; h?: number }) {
+  return (
+    <figure className="schematic">
+      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={caption}>
+        <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+          {children}
+        </g>
+      </svg>
+      <figcaption>
+        Fig. {n} — {caption}
+        <br />
+        <span className="legend">{legend}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+const Label = ({ x, y, children, anchor = "middle" }: { x: number; y: number; children: ReactNode; anchor?: "start" | "middle" | "end" }) => (
+  <text x={x} y={y} textAnchor={anchor} fill="currentColor" stroke="none" fontSize="9" fontFamily="var(--mono)" letterSpacing="0.5">
+    {children}
+  </text>
+);
+
+/** Leader line from a part to its callout letter. */
+const Callout = ({ x1, y1, x2, y2, l }: { x1: number; y1: number; x2: number; y2: number; l: string }) => (
+  <>
+    <path d={`M${x1} ${y1} L${x2} ${y2}`} strokeWidth="0.7" strokeDasharray="2 2" />
+    <circle cx={x2} cy={y2} r="6" strokeWidth="0.9" />
+    <Label x={x2} y={y2 + 3}>
+      {l}
+    </Label>
+  </>
+);
+
+const Plate = ({ children }: { children: ReactNode }) => (
+  <>
+    <rect x="70" y="10" width="180" height="180" rx="4" />
+    {[
+      [78, 18],
+      [242, 18],
+      [78, 182],
+      [242, 182],
+    ].map(([x, y]) => (
+      <g key={`${x}${y}`}>
+        <circle cx={x} cy={y} r="3" />
+        <path d={`M${x! - 2} ${y! - 1} L${x! + 2} ${y! + 1}`} strokeWidth="0.8" />
+      </g>
+    ))}
+    {children}
+  </>
+);
+
+export function DialSchematic({ n }: { n: string }) {
+  const holes = Array.from({ length: 10 }, (_, i) => {
+    const a = ((-60 - i * 28) * Math.PI) / 180;
+    return [140 + Math.cos(a) * 40, 110 - Math.sin(a) * 40] as const;
+  });
+  return (
+    <Figure n={n} caption="Cadran de liaison, vue de face" legend="A étiquette en relief · B cadran rotatif · C combiné sur sa fourche">
+      <Plate>
+        <circle cx="140" cy="110" r="55" />
+        <circle cx="140" cy="110" r="18" />
+        {holes.map(([x, y], i) => (
+          <circle key={i} cx={x} cy={y} r="8" />
+        ))}
+        <path d="M184 150 L194 138" strokeWidth="2.2" />
+        <rect x="205" y="40" width="26" height="130" rx="10" />
+        <path d="M210 60 L226 60 M210 150 L226 150" strokeWidth="0.8" />
+        <rect x="100" y="22" width="80" height="14" rx="2" strokeDasharray="1 1.5" />
+      </Plate>
+      <Callout x1={110} y1={29} x2={30} y2={30} l="A" />
+      <Callout x1={88} y1={110} x2={30} y2={110} l="B" />
+      <Callout x1={231} y1={100} x2={290} y2={100} l="C" />
+    </Figure>
+  );
+}
+
+export function PatchSchematic({ n }: { n: string }) {
+  const xs = [95, 127.5, 160, 192.5, 225];
+  return (
+    <Figure n={n} caption="Tableau de brassage, vue de face" legend="A jacks et plaques gravées · B cordons 1, 2, 3 sur leur crochet · C levier ÉTABLIR">
+      <Plate>
+        <Label x={160} y={34}>ORIGINE</Label>
+        <Label x={160} y={118}>DESTINATION</Label>
+        {xs.map((x) => (
+          <g key={x}>
+            <circle cx={x} cy={52} r="7" />
+            <circle cx={x} cy={52} r="3" />
+            <rect x={x - 13} y={63} width="26" height="8" />
+            <circle cx={x} cy={88} r="7" />
+            <circle cx={x} cy={88} r="3" />
+            <rect x={x - 13} y={99} width="26" height="8" />
+          </g>
+        ))}
+        <path d="M127 71 L120 78" strokeWidth="0.8" />
+        <path d="M95 152 q0 -8 5 -10 M127 152 q0 -8 5 -10 M160 152 q0 -8 5 -10" strokeWidth="2.6" />
+        <rect x="200" y="135" width="34" height="30" />
+        <path d="M217 150 L217 140" strokeWidth="2.4" />
+        <circle cx="217" cy="139" r="3.5" />
+      </Plate>
+      <Callout x1={70} y1={52} x2={30} y2={52} l="A" />
+      <Callout x1={92} y1={148} x2={30} y2={148} l="B" />
+      <Callout x1={234} y1={150} x2={290} y2={150} l="C" />
+    </Figure>
+  );
+}
+
+export function BreakersSchematic({ n }: { n: string }) {
+  const xs = [92, 119, 146, 173, 200, 227];
+  return (
+    <Figure n={n} caption="Tableau de charge, vue de face" legend="A ampèremètre · B six disjoncteurs et leurs plaques · C levier ARMER LE SECTEUR">
+      <Plate>
+        <circle cx="140" cy="62" r="38" />
+        <path d="M110 70 A32 32 0 0 1 170 70" strokeWidth="0.8" />
+        <path d="M160 52 A32 32 0 0 1 170 70" strokeWidth="5" strokeOpacity="0.25" />
+        <path d="M140 62 L120 46" />
+        <Label x={140} y={88}>A</Label>
+        {xs.map((x) => (
+          <g key={x}>
+            <rect x={x - 9} y={118} width="18" height="30" rx="2" />
+            <path d={`M${x} 133 L${x} 122`} strokeWidth="3" />
+            <rect x={x - 10} y={154} width="20" height="8" />
+          </g>
+        ))}
+        <rect x="200" y="30" width="30" height="40" />
+        <path d="M215 50 L215 38" strokeWidth="2.4" />
+        <circle cx="215" cy="37" r="3.5" />
+      </Plate>
+      <Callout x1={102} y1={62} x2={30} y2={62} l="A" />
+      <Callout x1={83} y1={133} x2={30} y2={133} l="B" />
+      <Callout x1={230} y1={50} x2={290} y2={50} l="C" />
+    </Figure>
+  );
+}

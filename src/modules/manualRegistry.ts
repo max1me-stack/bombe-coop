@@ -7,11 +7,12 @@ import { DialManualView } from "./dial/ManualView";
 import { patchLogic } from "./patch/logic";
 import { PatchManualView } from "./patch/ManualView";
 import type { ManualViewProps } from "./view";
+import { BreakersSchematic, DialSchematic, PatchSchematic } from "../manual/Schematic";
 
 /** Manual sections only (no Three.js), in manual order. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const MANUAL_SECTIONS: ReadonlyArray<{ logic: AnyModuleLogic; ManualView: FC<ManualViewProps<any>> }> = [
-  { logic: dialLogic, ManualView: DialManualView },
-  { logic: patchLogic, ManualView: PatchManualView },
-  { logic: breakersLogic, ManualView: BreakersManualView },
+export const MANUAL_SECTIONS: ReadonlyArray<{ logic: AnyModuleLogic; ManualView: FC<ManualViewProps<any>>; Schematic: FC<{ n: string }> }> = [
+  { logic: dialLogic, ManualView: DialManualView, Schematic: DialSchematic },
+  { logic: patchLogic, ManualView: PatchManualView, Schematic: PatchSchematic },
+  { logic: breakersLogic, ManualView: BreakersManualView, Schematic: BreakersSchematic },
 ];
