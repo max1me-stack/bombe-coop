@@ -150,26 +150,33 @@ export function playExplosion() {
   if (!a) return;
   const t = a.currentTime + 0.01;
   // Crack.
-  burst(a, t, { freq: 3000, q: 0.7, dur: 0.25, gain: 1.2, type: "highpass" });
+  burst(a, t, { freq: 3000, q: 0.7, dur: 0.35, gain: 1.6, type: "highpass" });
   // Boom and rumble: noise through a lowpass that closes as the blast fades.
   const src = a.createBufferSource();
   src.buffer = noiseBuffer(a);
   const f = a.createBiquadFilter();
   f.type = "lowpass";
-  f.frequency.setValueAtTime(2500, t);
-  f.frequency.exponentialRampToValueAtTime(120, t + 1.8);
+  f.frequency.setValueAtTime(3000, t);
+  f.frequency.exponentialRampToValueAtTime(400, t + 1.2);
+  f.frequency.exponentialRampToValueAtTime(70, t + 7);
   const g = a.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(1.6, t + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+  g.gain.exponentialRampToValueAtTime(3, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.8, t + 1.5);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 7.5);
+  // Compressor then makeup gain: loud without clipping.
   const comp = a.createDynamicsCompressor();
-  src.connect(f).connect(g).connect(comp).connect(out(a, 0.9));
+  comp.threshold.value = -18;
+  comp.ratio.value = 8;
+  src.loop = true; // the 2 s noise buffer is looped to last the whole rumble
+  src.connect(f).connect(g).connect(comp).connect(out(a, 2.2));
   src.start(t);
-  src.stop(t + 2.5);
-  tone(a, t, { freq: 70, to: 28, dur: 1.4, gain: 0.9 });
-  // Debris pattering down.
-  for (let i = 0; i < 14; i++) {
-    const at = t + 0.5 + i * 0.09 + (i % 3) * 0.03;
-    burst(a, at, { freq: 1500 + (i % 5) * 500, q: 3, dur: 0.03, gain: 0.12 * (1 - i / 16) });
+  src.stop(t + 7.6);
+  tone(a, t, { freq: 75, to: 26, dur: 3.5, gain: 1.4 });
+  tone(a, t + 0.05, { freq: 48, to: 22, dur: 5, gain: 0.8 });
+  // Debris pattering down, thinning out over several seconds.
+  for (let i = 0; i < 40; i++) {
+    const at = t + 0.5 + i * 0.12 + (i % 3) * 0.04 + (i * i) / 900;
+    burst(a, at, { freq: 1300 + (i % 5) * 500, q: 3, dur: 0.035, gain: 0.25 * (1 - i / 44) });
   }
 }

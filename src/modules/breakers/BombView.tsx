@@ -192,7 +192,8 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
     // At rest the lever points up; arming pulls it down for a moment.
     if (arm.current) {
       const target = armT.current > 0 ? 0.75 : -0.6;
-      arm.current.rotation.x += (target - arm.current.rotation.x) * Math.min(1, dt * 20);
+      // Capped step: a slow frame must not make the lever jump to its end.
+      arm.current.rotation.x += (target - arm.current.rotation.x) * (1 - Math.exp(-Math.min(dt, 1 / 30) * 14));
     }
   });
 

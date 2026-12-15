@@ -221,7 +221,7 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
     leverDown.current = Math.max(0, leverDown.current - dt);
     if (lever.current) {
       const target = leverDown.current > 0 ? 0.8 : -0.45;
-      lever.current.rotation.x += (target - lever.current.rotation.x) * Math.min(1, dt * 20);
+      lever.current.rotation.x += (target - lever.current.rotation.x) * (1 - Math.exp(-Math.min(dt, 1 / 30) * 14));
     }
   });
 

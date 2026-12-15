@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { RoundedBox } from "@react-three/drei";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
@@ -120,6 +120,30 @@ function Decal({ texture, size, position, rotation, transparent = true }: {
   );
 }
 
+/**
+ * One module's 3D view. Memoised: the game state changes every frame (the timer), but a module only
+ * needs to redraw when its own state or its active flag changes. Without this, every click waited for
+ * the whole crate to re-render, which delayed the lever animations.
+ */
+const ModuleHost = memo(function ModuleHost({
+  moduleId,
+  index,
+  state,
+  onModuleAction,
+  active,
+}: {
+  moduleId: string;
+  index: number;
+  state: unknown;
+  onModuleAction(index: number, action: unknown): void;
+  active: boolean;
+}) {
+  const def = getModule(moduleId);
+  const onAction = useCallback((a: unknown) => onModuleAction(index, a), [onModuleAction, index]);
+  if (!def) return null;
+  return <def.BombView state={state} onAction={onAction} active={active} />;
+});
+
 function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
   const { pos, normal } = slotPlacement(slot.face, slot.position);
   const c = slot.content;
@@ -182,7 +206,7 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
       {regular && status && <StatusLamp texture={status} solved={solved} position={[corner - 0.002, corner - 0.002, 0.0098]} />}
       {def && c.kind === "module" && (
         <group position={[0, 0, 0.010]}>
-          <def.BombView state={props.moduleStates[c.index]} onAction={(a: unknown) => props.onModuleAction(c.index, a)} active={active && !solved} />
+          <ModuleHost moduleId={c.moduleId} index={c.index} state={props.moduleStates[c.index]} onModuleAction={props.onModuleAction} active={active && !solved} />
         </group>
       )}
     </group>

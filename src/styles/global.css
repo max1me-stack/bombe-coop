@@ -116,9 +116,9 @@ body {
   background: #0f1112; color: #d8d2bf; font-family: var(--mono); font-size: 22px; letter-spacing: 0.12em;
   transition: opacity 0.5s ease-out;
 }
-.power-up span { animation: blink 1.1s steps(2, start) infinite; }
+.power-up span { animation: blink 1.4s ease-in-out infinite alternate; will-change: opacity; }
 .power-up.done { opacity: 0; pointer-events: none; }
-@keyframes blink { 50% { opacity: 0.35; } }
+@keyframes blink { from { opacity: 1; } to { opacity: 0.3; } }
 .end-banner {
   position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
   font-family: var(--stencil); font-size: 64px; letter-spacing: 0.08em; padding: 12px 36px;
