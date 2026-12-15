@@ -126,11 +126,15 @@ function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1, live =
     // Each cord has its own temper: how much it sags, bulges out and wanders.
     const free = exitTo === 0; // a free cord just falls over the edge
     const sag = free ? 0 : hang * (0.5 + rng.next() * 1.3);
+    const reachEarly = Math.min(1, a.distanceTo(b) / 0.2);
     const reach = Math.min(1, a.distanceTo(b) / 0.2);
     const bulge = free ? 0.002 + reach * (0.01 + rng.next() * 0.012) : 0.012 + rng.next() * 0.035;
     const wander = free ? 0.001 : 0.008 + rng.next() * 0.014;
+    // A long cord hanging from a jack takes one soft sideways bow (gravity, its own stiffness),
+    // never an S: a single offset shared by the whole length.
+    const bow = free ? (rng.next() - 0.5) * 0.035 * reachEarly : 0;
     const lean = (rng.next() - 0.5) * 0.6; // where along the cord the belly sits
-    const n = free ? (reach > 0.5 ? 5 : 3) : 6; // a short free tail has no room for bends
+    const n = free ? 3 : 6; // a hanging cord is one smooth curve
     const span = Math.min(1, a1.distanceTo(b1) / 0.12);
     const side = new THREE.Vector3().subVectors(b1, a1).cross(new THREE.Vector3(0, 0, 1)).normalize();
     for (let i = 1; i < n; i++) {
@@ -140,7 +144,7 @@ function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1, live =
       const bell = Math.sin(Math.PI * tb);
       p.y -= sag * bell;
       p.z += bulge * bell;
-      const w = (rng.next() - 0.5) * wander * bell * (0.4 + span);
+      const w = (rng.next() - 0.5) * wander * bell * (0.4 + span) + bow * bell;
       if (side.lengthSq() > 0) p.addScaledVector(side, w);
       else p.x += w;
       p.z += (rng.next() - 0.5) * (free ? 0 : 0.008) * bell;
@@ -259,6 +263,11 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
   useEffect(() => {
     if (!active && state.held !== null) onAction({ type: "release" });
   }, [active, state.held, onAction]);
+  /** Where a plugged cord falls over the bottom edge: roughly below its jack, never back to its hook. */
+  const dropFrom = (p: V3, key: string): V3 => {
+    const r = new Rng(`drop:${cordSeed}:${key}`);
+    return [p[0] * 0.8 + (r.next() - 0.5) * 0.05, -0.142, -0.008];
+  };
   const freeEnd = (n: number): V3 => {
     const r = new Rng(`free:${cordSeed}:${n}`);
     return [(PARK_X[n] ?? 0) + (r.next() - 0.5) * 0.04, -0.142, -0.008];
@@ -339,10 +348,10 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
             )}
-            {plugged.map(({ row, idx }, k) => (
+            {plugged.map(({ row, idx }) => (
               <group key={row}>
                 <Plug position={jackPos(row, idx)} n={n} color={color} onClick={unplugAt(row, idx)} active={active} />
-                <Cable from={jackPos(row, idx)} to={tail(k)} color={color} hang={0.01} seed={`end${row}${n}${cordSeed}`} exitTo={0} />
+                <Cable from={jackPos(row, idx)} to={dropFrom(jackPos(row, idx), `${row}${idx}${n}`)} color={color} hang={0.01} seed={`end${row}${n}${cordSeed}`} exitTo={0} />
               </group>
             ))}
             {plugged.length < 2 && (

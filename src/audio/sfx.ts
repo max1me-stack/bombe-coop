@@ -9,9 +9,15 @@ let noise: AudioBuffer | null = null;
 /** Read position in the noise buffer, moved on each burst so two clicks never sound identical. */
 let cursor = 0;
 
+let blast: AudioBuffer | null = null;
+
 function audio(): AudioContext | null {
   if (typeof window === "undefined" || !("AudioContext" in window)) return null;
-  ctx ??= new AudioContext();
+  if (!ctx) {
+    ctx = new AudioContext();
+    // Prepare the blast now (first click), so nothing has to be computed when the bomb goes off.
+    blast = blastBuffer(ctx);
+  }
   if (ctx.state === "suspended") void ctx.resume();
   return ctx;
 }
@@ -144,15 +150,8 @@ export function playLever() {
   tick(a, t + 0.18, 0.2); // bounces back
 }
 
-/** The bomb going off: sharp crack, deep boom, rumble and falling debris. */
-export function playExplosion() {
-  const a = audio();
-  if (!a) return;
-  const t = a.currentTime + 0.01;
-  // Crack.
-  burst(a, t, { freq: 3000, q: 0.7, dur: 0.2, gain: 1.6, type: "highpass" });
-  // Boom and rumble: its own 5 s of noise (no loop, so nothing audibly repeats), through a lowpass
-  // that closes as the blast fades.
+/** 5 s of lightly smoothed noise (rounder, less hiss) for the blast's rumble. */
+function blastBuffer(a: AudioContext): AudioBuffer {
   const len = Math.floor(a.sampleRate * 5);
   const buf = a.createBuffer(1, len, a.sampleRate);
   const d = buf.getChannelData(0);
@@ -160,12 +159,23 @@ export function playExplosion() {
   let lp = 0;
   for (let i = 0; i < len; i++) {
     s = (s * 1103515245 + 12345) & 0x7fffffff;
-    // Lightly smoothed noise: rounder, less hiss.
     lp += ((s / 0x7fffffff) * 2 - 1 - lp) * 0.5;
     d[i] = lp * 1.6;
   }
+  return buf;
+}
+
+/** The bomb going off: sharp crack, deep boom, rumble and falling debris. */
+export function playExplosion() {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime;
+  // Crack.
+  burst(a, t, { freq: 3000, q: 0.7, dur: 0.2, gain: 1.6, type: "highpass" });
+  // Boom and rumble: its own 5 s of noise (no loop, so nothing audibly repeats), through a lowpass
+  // that closes as the blast fades.
   const src = a.createBufferSource();
-  src.buffer = buf;
+  src.buffer = blast ?? blastBuffer(a);
   const f = a.createBiquadFilter();
   f.type = "lowpass";
   f.frequency.setValueAtTime(3000, t);

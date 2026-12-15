@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { moduleRules } from "../core/bomb";
 import { createGame, formatTime, solveModule, strike, tick, type GameState } from "../core/game";
 import type { ModuleResult } from "../core/module";
@@ -6,6 +6,7 @@ import type { Bomb } from "../core/types";
 import { getLogic } from "../modules/logicRegistry";
 import { BombScene } from "../three/BombScene";
 import { EXPLOSION_S } from "../three/Explosion";
+import { playExplosion } from "../audio/sfx";
 
 const END_DELAY_MS = 1200;
 /** After a loss, let the blast play out before the end screen. */
@@ -83,6 +84,14 @@ export function DefuserBomb({ bomb, onEnd, onQuit }: { bomb: Bomb; onEnd(state: 
     if (game.strikes > prevStrikes.current) setFlash((n) => n + 1);
     prevStrikes.current = game.strikes;
   }, [game.strikes]);
+
+  // The blast sound starts the moment the game is lost, before the 3D blast is even mounted.
+  const boomed = useRef(false);
+  useLayoutEffect(() => {
+    if (game.status !== "exploded" || boomed.current) return;
+    boomed.current = true;
+    playExplosion();
+  }, [game.status]);
 
   useEffect(() => {
     // Keyed on the status alone: later state updates must not push the end screen back.
