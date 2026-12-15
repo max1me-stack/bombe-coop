@@ -6,7 +6,7 @@ import { Rng } from "../../core/rng";
 import { MONO_FONT, fitText, makeCanvasTexture, makeEmbossedTape, stampText } from "../../three/textures";
 import { RoundedBox } from "@react-three/drei";
 import { RCyl, Screw, Worn } from "../../three/wear";
-import { hoverProps, onPart, type BombViewProps } from "../view";
+import { ease, frameStep, hoverProps, onPart, type BombViewProps } from "../view";
 import type { DialAction, DialState } from "./logic";
 
 const DIAL_R = 0.085;
@@ -348,18 +348,18 @@ export function DialBombView({ state, onAction, active }: BombViewProps<DialStat
   useFrame((_, dt) => {
     const a = anim.current;
     if (a.phase === "out") {
-      a.angle = Math.min(a.target, a.angle + dt * 9);
+      a.angle = Math.min(a.target, a.angle + frameStep(dt) * 9);
       if (a.angle >= a.target) a.phase = "back";
     } else if (a.phase === "back") {
-      a.angle = Math.max(0, a.angle - dt * 4.5); // the spring returns slower
+      a.angle = Math.max(0, a.angle - frameStep(dt) * 4.5); // the spring returns slower
       if (a.angle <= 0) a.phase = "idle";
     }
     if (wheelRef.current) wheelRef.current.rotation.z = -a.angle;
     const h = handsetRef.current;
     if (h) {
       const lift = state.offHook ? 1 : 0;
-      h.position.z += (0.012 + lift * 0.045 - h.position.z) * Math.min(1, dt * 12);
-      h.rotation.y += (lift * 0.5 - h.rotation.y) * Math.min(1, dt * 12);
+      h.position.z += (0.012 + lift * 0.045 - h.position.z) * ease(12, dt);
+      h.rotation.y += (lift * 0.5 - h.rotation.y) * ease(12, dt);
     }
   });
 

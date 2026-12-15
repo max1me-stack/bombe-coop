@@ -50,3 +50,15 @@ export function hoverProps(active: boolean) {
     },
   };
 }
+
+/**
+ * Fraction of the remaining distance to cover this frame when easing towards a target at `rate`.
+ * Frame-rate independent, and the step is capped so that one slow frame (a click that triggers a
+ * redraw, a texture upload) never makes a part jump to its end position.
+ */
+export function ease(rate: number, dt: number): number {
+  return 1 - Math.exp(-Math.min(dt, 1 / 30) * rate);
+}
+
+/** Frame duration, capped for the same reason, for parts that move at a constant speed. */
+export const frameStep = (dt: number) => Math.min(dt, 1 / 30);

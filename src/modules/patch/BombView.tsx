@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { playCordRustle, playLever, playPlug } from "../../audio/sfx";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { fitText, makeCanvasTexture, makeWornStencil, MONO_FONT, stampText } from "../../three/textures";
 import { Rng } from "../../core/rng";
 import { RCyl, Screw, slotFaceTexture, Worn } from "../../three/wear";
-import { hoverProps, onPart, type BombViewProps } from "../view";
+import { ease, hoverProps, onPart, type BombViewProps } from "../view";
 import { CORD_COUNT, type PatchAction, type PatchState, type Station } from "./logic";
 
 const JACK_X = [-0.1, -0.05, 0, 0.05, 0.1];
@@ -111,9 +111,13 @@ const exitOf = (p: V3, dir: Exit): V3 => [p[0], p[1] + dir * 0.008, p[2] + 0.015
  * and keeps a few kinks from being coiled in storage. Shape is seeded so it does not flicker.
  */
 /** exitTo 0: free end (the cord disappears over the panel edge into the crate). */
-function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1 }: { from: V3; to: V3; color: string; hang: number; seed: string; exitFrom?: Exit; exitTo?: Exit | 0 }) {
+function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1, live = false }: { from: V3; to: V3; color: string; hang: number; seed: string; exitFrom?: Exit; exitTo?: Exit | 0; live?: boolean }) {
+  // Keyed on the coordinates, not the arrays: a re-render with the same ends must not rebuild the tube.
+  const fk = from.join();
+  const tk = to.join();
   const geo = useMemo(() => {
-    const rng = new Rng(`cable:${seed}:${from.join()}:${to.join()}`);
+    // A cord in hand keeps the same temper while it follows the pointer (no flicker).
+    const rng = new Rng(live ? `cable:${seed}` : `cable:${seed}:${fk}:${tk}`);
     const a = new THREE.Vector3(...exitOf(from, exitFrom));
     const b = exitTo === 0 ? new THREE.Vector3(...to) : new THREE.Vector3(...exitOf(to, exitTo));
     const pts: THREE.Vector3[] = [a, a.clone().add(new THREE.Vector3(0, exitFrom * 0.012, 0.004))];
@@ -143,12 +147,14 @@ function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1 }: { fr
     }
     pts.push(b1, b);
     const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
-    const segments = 140;
-    const radial = 14;
+    const segments = live ? 70 : 140; // rebuilt on every pointer move while held
+    const radial = live ? 10 : 14;
     const radius = 0.0028;
     const g = new THREE.TubeGeometry(curve, segments, radius, radial, false);
     return g;
-  }, [from, to, hang, seed, exitFrom, exitTo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fk, tk, hang, seed, exitFrom, exitTo, live]);
+  useEffect(() => () => geo.dispose(), [geo]);
   const len = Math.hypot(to[0] - from[0], to[1] - from[1]) + hang * 2;
   return (
     <mesh geometry={geo} castShadow receiveShadow>
@@ -157,8 +163,10 @@ function Cable({ from, to, color, hang, seed, exitFrom = -1, exitTo = -1 }: { fr
   );
 }
 
-function Plug({ position, n, color, raised, onClick, active, exit = -1 }: {
+function Plug({ position, n, color, raised, onClick, active, exit = -1, ghost = false }: {
   exit?: Exit;
+  /** Plug in the hand: drawn under the pointer but transparent to clicks, so the jack beneath gets them. */
+  ghost?: boolean;
   position: V3;
   n: number;
   color: string;
@@ -168,8 +176,17 @@ function Plug({ position, n, color, raised, onClick, active, exit = -1 }: {
 }) {
   const ring = useMemo(() => ringTexture(n + 1), [n]);
   const glow = raised ? { emissive: "#ffcc66", emissiveIntensity: 0.35 } : {};
+  const ref = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    if (ghost) ref.current?.traverse((o) => (o.raycast = () => undefined));
+  }, [ghost]);
   return (
-    <group position={[position[0], position[1], position[2] + (raised ? 0.02 : 0)]} onClick={onClick} {...hoverProps(active)}>
+    <group
+      ref={ref}
+      position={[position[0], position[1], position[2] + (raised ? 0.02 : 0)]}
+      onClick={ghost ? undefined : onClick}
+      {...(ghost ? {} : hoverProps(active))}
+    >
       {/* Nickel sleeve going into the jack */}
       <mesh position={[0, 0, 0.003]} rotation={[Math.PI / 2, 0, 0]} castShadow>
         <RCyl args={[0.0048, 0.0048, 0.008, 0.0008, 20]} />
@@ -221,7 +238,7 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
     leverDown.current = Math.max(0, leverDown.current - dt);
     if (lever.current) {
       const target = leverDown.current > 0 ? 0.8 : -0.45;
-      lever.current.rotation.x += (target - lever.current.rotation.x) * (1 - Math.exp(-Math.min(dt, 1 / 30) * 14));
+      lever.current.rotation.x += (target - lever.current.rotation.x) * ease(14, dt);
     }
   });
 
@@ -229,13 +246,34 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
   const parkPos = (n: number): V3 => [PARK_X[n] ?? 0, PARK_Y, 0.004];
   // Seeds the cords' shapes from this board's own layout, so two boards never hang alike.
   const cordSeed = state.origins.join("") + state.dests.join("");
+  // The plug in hand follows the pointer over the board; null until the pointer moves.
+  const root = useRef<THREE.Group>(null);
+  const [hand, setHand] = useState<V3 | null>(null);
+  useEffect(() => {
+    if (state.held === null) setHand(null);
+  }, [state.held]);
   const freeEnd = (n: number): V3 => {
     const r = new Rng(`free:${cordSeed}:${n}`);
     return [(PARK_X[n] ?? 0) + (r.next() - 0.5) * 0.04, -0.142, -0.008];
   };
 
   return (
-    <group>
+    <group ref={root}>
+      {/* Pointer catcher for the plug in hand, at the plug's height so the plug sits right under the
+          pointer. It has no click handler: clicks go through it to the jack behind. */}
+      {active && state.held !== null && (
+        <mesh
+          position={[0, 0, 0.03]}
+          onPointerMove={(e) => {
+            if (!root.current) return;
+            const p = root.current.worldToLocal(e.point.clone());
+            setHand([Math.max(-0.12, Math.min(0.12, p.x)), Math.max(-0.125, Math.min(0.12, p.y)), 0.004]);
+          }}
+        >
+          <planeGeometry args={[0.27, 0.27]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
       {(["o", "d"] as const).map((row) => (
         <group key={row}>
           <mesh position={[0, row === "o" ? ROW_Y.o + 0.042 : ROW_Y.d - 0.042, 0.001]}>
@@ -276,20 +314,29 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
         if (c.d !== null) ends.push(jackPos("d", c.d));
         const take = onPart(active, () => onAction({ type: "take", cord: n }));
         const unplugAt = (row: "o" | "d", idx: number) => onPart(active, () => onAction({ type: "jack", row, index: idx }));
+        // The loose plug: in hand (under the pointer) when held, else resting on its hook.
+        const loose: V3 = held && hand ? hand : parkPos(n);
         return (
           <group key={n}>
-            {ends.length === 0 && <Plug position={parkPos(n)} n={n} color={color} raised={held} onClick={take} active={active} />}
+            {/* Click the hook again to put the cord back */}
+            {held && hand && (
+              <mesh position={parkPos(n)} onClick={take}>
+                <boxGeometry args={[0.02, 0.03, 0.03]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+            )}
+            {ends.length === 0 && <Plug position={loose} n={n} color={color} raised={held} onClick={take} active={active} ghost={held && !!hand} />}
             {c.o !== null && <Plug position={jackPos("o", c.o)} n={n} color={color} onClick={unplugAt("o", c.o)} active={active} />}
             {c.d !== null && <Plug position={jackPos("d", c.d)} n={n} color={color} onClick={unplugAt("d", c.d)} active={active} exit={c.o !== null ? 1 : -1} />}
             {ends.length === 2 && <Cable from={ends[0]!} to={ends[1]!} color={color} hang={0.012} seed={`c${n}${cordSeed}`} exitTo={1} />}
             {ends.length === 1 && (
               <>
-                <Cable from={ends[0]!} to={parkPos(n)} color={color} hang={0.025} seed={`c${n}${cordSeed}`} />
-                <Plug position={parkPos(n)} n={n} color={color} raised={held} onClick={take} active={active} />
+                <Cable from={ends[0]!} to={loose} color={color} hang={0.025} seed={`c${n}${cordSeed}`} live={held && !!hand} />
+                <Plug position={loose} n={n} color={color} raised={held} onClick={take} active={active} ghost={held && !!hand} />
               </>
             )}
             {ends.length === 0 && (
-              <Cable from={parkPos(n)} to={freeEnd(n)} color={color} hang={0.01} seed={`free${n}${cordSeed}`} exitTo={0} />
+              <Cable from={loose} to={freeEnd(n)} color={color} hang={0.01} seed={`free${n}${cordSeed}`} exitTo={0} live={held && !!hand} />
             )}
           </group>
         );

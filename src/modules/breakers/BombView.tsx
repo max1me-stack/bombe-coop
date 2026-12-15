@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { MONO_FONT, fitText, makeCanvasTexture, makeWornStencil, stampText } from "../../three/textures";
 import { RCyl, Screw, slotFaceTexture, Worn } from "../../three/wear";
-import { hoverProps, onPart, type BombViewProps } from "../view";
+import { ease, hoverProps, onPart, type BombViewProps } from "../view";
 import { BREAKER_COUNT, load, METER_MAX, OVERLOAD_AMPS, type BreakersAction, type BreakersState } from "./logic";
 
 const METER_R = 0.052;
@@ -126,7 +126,7 @@ function Breaker({ x, on, rating, onClick, active }: { x: number; on: boolean; r
     const g = lever.current;
     if (!g) return;
     const target = on ? -0.55 : 0.55; // tilt up (I) or down (O)
-    g.rotation.x += (target - g.rotation.x) * Math.min(1, dt * 25);
+    g.rotation.x += (target - g.rotation.x) * ease(25, dt);
   });
   return (
     <group position={[x, BREAKER_Y, 0]}>
@@ -186,14 +186,13 @@ export function BreakersBombView({ state, onAction, active }: BombViewProps<Brea
   useFrame((_, dt) => {
     if (needle.current) {
       const target = needleAngle(amps);
-      needle.current.rotation.z += (target - needle.current.rotation.z) * Math.min(1, dt * 6);
+      needle.current.rotation.z += (target - needle.current.rotation.z) * ease(6, dt);
     }
     armT.current = Math.max(0, armT.current - dt);
     // At rest the lever points up; arming pulls it down for a moment.
     if (arm.current) {
       const target = armT.current > 0 ? 0.75 : -0.6;
-      // Capped step: a slow frame must not make the lever jump to its end.
-      arm.current.rotation.x += (target - arm.current.rotation.x) * (1 - Math.exp(-Math.min(dt, 1 / 30) * 14));
+      arm.current.rotation.x += (target - arm.current.rotation.x) * ease(14, dt);
     }
   });
 

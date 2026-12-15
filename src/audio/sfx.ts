@@ -151,32 +151,40 @@ export function playExplosion() {
   const t = a.currentTime + 0.01;
   // Crack.
   burst(a, t, { freq: 3000, q: 0.7, dur: 0.35, gain: 1.6, type: "highpass" });
-  // Boom and rumble: noise through a lowpass that closes as the blast fades.
+  // Boom and rumble: its own 5 s of noise (no loop, so nothing audibly repeats), through a lowpass
+  // that closes as the blast fades.
+  const len = Math.floor(a.sampleRate * 5);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  let s = 987654;
+  let lp = 0;
+  for (let i = 0; i < len; i++) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    // Lightly smoothed noise: rounder, less hiss.
+    lp += ((s / 0x7fffffff) * 2 - 1 - lp) * 0.5;
+    d[i] = lp * 1.6;
+  }
   const src = a.createBufferSource();
-  src.buffer = noiseBuffer(a);
+  src.buffer = buf;
   const f = a.createBiquadFilter();
   f.type = "lowpass";
   f.frequency.setValueAtTime(3000, t);
-  f.frequency.exponentialRampToValueAtTime(400, t + 1.2);
-  f.frequency.exponentialRampToValueAtTime(70, t + 7);
+  f.frequency.exponentialRampToValueAtTime(350, t + 1);
+  f.frequency.exponentialRampToValueAtTime(80, t + 4.5);
   const g = a.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(3, t + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.8, t + 1.5);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 7.5);
+  g.gain.exponentialRampToValueAtTime(0.7, t + 1.2);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 4.8);
   // Compressor then makeup gain: loud without clipping.
   const comp = a.createDynamicsCompressor();
   comp.threshold.value = -18;
   comp.ratio.value = 8;
-  src.loop = true; // the 2 s noise buffer is looped to last the whole rumble
   src.connect(f).connect(g).connect(comp).connect(out(a, 2.2));
   src.start(t);
-  src.stop(t + 7.6);
-  tone(a, t, { freq: 75, to: 26, dur: 3.5, gain: 1.4 });
-  tone(a, t + 0.05, { freq: 48, to: 22, dur: 5, gain: 0.8 });
-  // Debris pattering down, thinning out over several seconds.
-  for (let i = 0; i < 40; i++) {
-    const at = t + 0.5 + i * 0.12 + (i % 3) * 0.04 + (i * i) / 900;
-    burst(a, at, { freq: 1300 + (i % 5) * 500, q: 3, dur: 0.035, gain: 0.25 * (1 - i / 44) });
-  }
+  src.stop(t + 5);
+  tone(a, t, { freq: 75, to: 26, dur: 2.5, gain: 1.4 });
+  // A few pieces of debris falling back, no more.
+  const hits = [0.55, 0.72, 0.9, 1.15, 1.32, 1.6, 1.95, 2.4];
+  hits.forEach((dt, i) => burst(a, t + dt, { freq: 1400 + (i % 4) * 550, q: 3, dur: 0.035, gain: 0.25 * (1 - i / 10) }));
 }
