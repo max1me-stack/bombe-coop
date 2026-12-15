@@ -196,3 +196,20 @@ export function playExplosion() {
   tone(a, t, { freq: 75, to: 26, dur: 2.5, gain: 1.4 });
   // No debris clicks: repeated discrete hits after the blast were heard as an echo.
 }
+
+/** Rubber stamp hitting paper on a desk: dull thump, a little slap. */
+export function playStamp() {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  burst(a, t, { freq: 900, q: 1.2, dur: 0.06, gain: 0.5, type: "lowpass" });
+  tone(a, t, { freq: 140, to: 60, dur: 0.12, gain: 0.55 });
+}
+
+/** A sheet of paper sliding out of a slot. */
+export function playPaper() {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  burst(a, t, { freq: 5000, q: 0.7, dur: 0.35, gain: 0.05 });
+}

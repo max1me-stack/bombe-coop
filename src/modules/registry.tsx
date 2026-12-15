@@ -13,6 +13,9 @@ import { ScopeManualView } from "./scope/ManualView";
 import { tapeLogic } from "./tape/logic";
 import { TapeBombView } from "./tape/BombView";
 import { TapeManualView } from "./tape/ManualView";
+import { ordersLogic } from "./orders/logic";
+import { OrdersBombView } from "./orders/BombView";
+import { OrdersManualView } from "./orders/ManualView";
 import type { ModuleDefinition } from "./view";
 
 /** Logic + 3D view + manual section of each module. Order = order in the manual. */
@@ -22,6 +25,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   { logic: breakersLogic, BombView: BreakersBombView, ManualView: BreakersManualView },
   { logic: scopeLogic, BombView: ScopeBombView, ManualView: ScopeManualView },
   { logic: tapeLogic, BombView: TapeBombView, ManualView: TapeManualView },
+  { logic: ordersLogic, BombView: OrdersBombView, ManualView: OrdersManualView },
 ];
 
 export function getModule(id: string): ModuleDefinition | undefined {

@@ -10,8 +10,10 @@ import { scopeLogic } from "./scope/logic";
 import { ScopeManualView } from "./scope/ManualView";
 import { tapeLogic } from "./tape/logic";
 import { TapeManualView } from "./tape/ManualView";
+import { ordersLogic } from "./orders/logic";
+import { OrdersManualView } from "./orders/ManualView";
 import type { ManualViewProps } from "./view";
-import { BreakersSchematic, DialSchematic, PatchSchematic, ScopeSchematic, TapeSchematic } from "../manual/Schematic";
+import { BreakersSchematic, DialSchematic, PatchSchematic, ScopeSchematic, TapeSchematic, OrdersSchematic } from "../manual/Schematic";
 
 /** Manual sections only (no Three.js), in manual order. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,4 +23,5 @@ export const MANUAL_SECTIONS: ReadonlyArray<{ logic: AnyModuleLogic; ManualView:
   { logic: breakersLogic, ManualView: BreakersManualView, Schematic: BreakersSchematic },
   { logic: scopeLogic, ManualView: ScopeManualView, Schematic: ScopeSchematic },
   { logic: tapeLogic, ManualView: TapeManualView, Schematic: TapeSchematic },
+  { logic: ordersLogic, ManualView: OrdersManualView, Schematic: OrdersSchematic },
 ];

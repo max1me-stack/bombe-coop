@@ -293,3 +293,9 @@ body {
 .code-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .code-grid table { margin: 0; }
 .code-grid td { padding: 3px 8px; vertical-align: middle; }
+.wide-table { overflow-x: auto; }
+.month-table { font-size: 0.82em; }
+.month-table th, .month-table td { padding: 3px 4px; }
+.month-table td.mark { text-align: center; width: 2.6em; }
+.month-table tbody tr:nth-child(even) { background: rgba(42, 37, 29, 0.06); }
+.month-table td:first-child { white-space: nowrap; }

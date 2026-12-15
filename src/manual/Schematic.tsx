@@ -189,3 +189,29 @@ export function TapeSchematic({ n }: { n: string }) {
     </Figure>
   );
 }
+
+export function OrdersSchematic({ n }: { n: string }) {
+  return (
+    <Figure n={n} caption="Ordres de mission, vue de face" legend="A fente de sortie des ordres · B ordre tapé (unité, date, matricule, signataire) · C cachet rond à étoile · D tampons APPROUVÉ et REJETÉ">
+      <Plate>
+        <rect x="40" y="26" width="150" height="10" />
+        <rect x="48" y="36" width="134" height="140" />
+        {[56, 70, 84, 98, 112, 126].map((y) => (
+          <path key={y} d={`M58 ${y} H${y % 28 ? 150 : 128}`} strokeWidth="0.8" />
+        ))}
+        <circle cx="158" cy="152" r="16" />
+        <path d="M158 140 L161 149 L170 149 L163 155 L166 164 L158 158 L150 164 L153 155 L146 149 L155 149 Z" strokeWidth="0.8" />
+        {[66, 128].map((y) => (
+          <g key={y}>
+            <rect x="212" y={y - 12} width="48" height="24" rx="2" />
+            <circle cx="248" cy={y} r="7" />
+          </g>
+        ))}
+      </Plate>
+      <Callout x1={40} y1={31} x2={14} y2={31} l="A" />
+      <Callout x1={48} y1={90} x2={14} y2={100} l="B" />
+      <Callout x1={150} y1={166} x2={110} y2={192} l="C" />
+      <Callout x1={260} y1={66} x2={292} y2={66} l="D" />
+    </Figure>
+  );
+}
