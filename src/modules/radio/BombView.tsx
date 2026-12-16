@@ -13,7 +13,7 @@ const SPEAKER: [number, number] = [-0.062, 0.062];
 const SPEAKER_R = 0.04;
 const METER: [number, number] = [0.058, 0.093];
 const STRIP: [number, number] = [0.058, 0.054];
-const COUNTER: [number, number] = [0.058, 0.019];
+const COUNTER: [number, number] = [0.058, 0.013];
 const KEY_W = 0.062;
 const KEY_H = 0.034;
 const keyPos = (i: number): [number, number] => [((i % 3) - 1) * 0.072, -0.036 - Math.floor(i / 3) * 0.05];
@@ -348,7 +348,7 @@ export function RadioBombView({ state, onAction, active }: BombViewProps<RadioSt
 
       <SignalMeter calling={state.calling} />
       <Teleprinter text={state.calling ? call.challenge : ""} />
-      <Drums value={String(seconds).padStart(2, "0")} position={[COUNTER[0], COUNTER[1], 0]} h={0.017} label={delayLabel} />
+      <Drums value={String(seconds).padStart(2, "0")} position={[COUNTER[0], COUNTER[1], 0]} h={0.0135} label={delayLabel} />
 
       {Array.from({ length: KEYS }, (_, i) => (
         <Key

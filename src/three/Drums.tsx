@@ -10,25 +10,28 @@ import { Screw, Worn } from "./wear";
 let drumTexture: THREE.CanvasTexture | null = null;
 function digitsTexture() {
   if (!drumTexture) {
-    drumTexture = makeCanvasTexture(640, 96, (ctx) => {
+    // High resolution: the digits are seen from close up when zoomed on a module.
+    const C = 256;
+    drumTexture = makeCanvasTexture(C * 10, 384, (ctx) => {
       ctx.fillStyle = "#121212";
-      ctx.fillRect(0, 0, 640, 96);
+      ctx.fillRect(0, 0, C * 10, 384);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = `bold 62px ${MONO_FONT}`;
+      ctx.font = `bold 250px ${MONO_FONT}`;
       for (let d = 0; d < 10; d++) {
         ctx.save();
         // Drawn on its side: once the drum lies along x, the glyph stands upright.
-        ctx.translate(d * 64 + 32, 48);
+        ctx.translate(d * C + C / 2, 192);
         ctx.rotate(Math.PI / 2);
         ctx.fillStyle = "#ece6d6";
-        ctx.fillText(String(d), 0, 3);
+        ctx.fillText(String(d), 0, 12);
         ctx.restore();
         // Thin rule between digits, as on a printed drum
         ctx.fillStyle = "rgba(255,255,255,0.07)";
-        ctx.fillRect(d * 64, 0, 1, 96);
+        ctx.fillRect(d * C, 0, 3, 384);
       }
     });
+    drumTexture.anisotropy = 16;
   }
   return drumTexture;
 }
@@ -97,11 +100,14 @@ export function Drums({ value, position, h = 0.016, label }: { value: string; po
   // The window shows a little of the digits before and after, rolling away.
   const winH = h * 1.45;
   const frame = h * 0.34;
-  const outerW = winW + frame * 2;
-  const outerH = winH + frame * 2;
   /** Depth of the housing in front of the plate. */
   const D = h * 0.75;
   const drumZ = D - 0.0012 - r;
+  // The drums rise above the plate up to |y| = reach: the top and bottom walls must cover that.
+  const reach = Math.sqrt(Math.max(0, r * r - drumZ * drumZ));
+  const frameV = Math.max(frame, reach - winH / 2 + 0.001);
+  const outerW = winW + frame * 2;
+  const outerH = winH + frameV * 2;
   const bezel = <Worn kind="metal" color="#2c2d2b" seed={`drums${position.join()}`} metalness={0.75} roughness={0.45} />;
   return (
     <group position={position}>
@@ -114,8 +120,8 @@ export function Drums({ value, position, h = 0.016, label }: { value: string; po
       ))}
       {/* Housing: four thick walls around the window, chamfered by rounded edges */}
       {[
-        [0, (winH + frame) / 2, outerW, frame],
-        [0, -(winH + frame) / 2, outerW, frame],
+        [0, (winH + frameV) / 2, outerW, frameV],
+        [0, -(winH + frameV) / 2, outerW, frameV],
         [-(winW + frame) / 2, 0, frame, winH],
         [(winW + frame) / 2, 0, frame, winH],
       ].map(([x, y, bw, bh], i) => (
