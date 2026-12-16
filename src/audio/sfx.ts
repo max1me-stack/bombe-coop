@@ -232,3 +232,39 @@ export function playRelay(delay = 0) {
   burst(a, t, { freq: 3200, q: 4, dur: 0.018, gain: 0.4 });
   tone(a, t, { freq: 900, to: 700, dur: 0.05, gain: 0.08, type: "square" });
 }
+
+/** Radio call: a burst of static, then two short beeps. */
+export function playRadioCall() {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  burst(a, t, { freq: 1800, q: 0.6, dur: 0.6, gain: 0.25 });
+  tone(a, t + 0.5, { freq: 1250, dur: 0.16, gain: 0.12, type: "square" });
+  tone(a, t + 0.75, { freq: 1250, dur: 0.16, gain: 0.12, type: "square" });
+}
+
+/** Bakelite key going down. */
+export function playKey() {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  burst(a, t, { freq: 2200, q: 3, dur: 0.025, gain: 0.35 });
+  tone(a, t, { freq: 320, to: 200, dur: 0.05, gain: 0.12 });
+}
+
+/** One Geiger-counter click. */
+export function playGeiger() {
+  const a = audio();
+  if (!a) return;
+  burst(a, a.currentTime + 0.005, { freq: 4200, q: 2, dur: 0.008, gain: 0.3, type: "highpass" });
+}
+
+/** Absorber bar sliding into its sleeve, then latching. */
+export function playBarInsert() {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  burst(a, t, { freq: 900, q: 1.2, dur: 0.35, gain: 0.18 });
+  burst(a, t + 0.36, { freq: 2600, q: 5, dur: 0.03, gain: 0.4 });
+  tone(a, t + 0.36, { freq: 520, to: 380, dur: 0.12, gain: 0.1, type: "triangle" });
+}

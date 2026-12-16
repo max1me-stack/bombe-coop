@@ -8,9 +8,11 @@ import { ordersLogic } from "./orders/logic";
 import { barrelLogic } from "./barrel/logic";
 import { harnessLogic } from "./harness/logic";
 import { relaysLogic } from "./relays/logic";
+import { radioLogic } from "./radio/logic";
+import { radiationLogic } from "./radiation/logic";
 
 /** Every implemented module, pure logic only (usable by core and tests). */
-export const MODULE_LOGICS: readonly AnyModuleLogic[] = [dialLogic, patchLogic, breakersLogic, scopeLogic, tapeLogic, ordersLogic, barrelLogic, harnessLogic, relaysLogic];
+export const MODULE_LOGICS: readonly AnyModuleLogic[] = [dialLogic, patchLogic, breakersLogic, scopeLogic, tapeLogic, ordersLogic, barrelLogic, harnessLogic, relaysLogic, radioLogic, radiationLogic];
 
 export function getLogic(id: string): AnyModuleLogic {
   const m = MODULE_LOGICS.find((x) => x.id === id);

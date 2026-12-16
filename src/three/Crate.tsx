@@ -24,6 +24,8 @@ interface CrateProps {
   onSelectSlot(slot: Slot): void;
   moduleStates: readonly unknown[];
   onModuleAction(index: number, action: unknown): void;
+  needyStates: readonly unknown[];
+  onNeedyAction(index: number, action: unknown): void;
 }
 
 const steel = { color: "#3b3d3e", metalness: 0.85, roughness: 0.42 } as const;
@@ -151,12 +153,11 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
   const c = slot.content;
   const regular = c.kind === "module" && !c.needy;
   const solved = regular && props.solved.has(c.index);
-  const def = regular ? getModule(c.moduleId) : undefined;
+  const def = c.kind === "module" ? getModule(c.moduleId) : undefined;
   const key = slotKey(slot);
   const active = props.selected === key;
   const label = useMemo(() => {
     if (c.kind === "empty") return makeStencilTexture(["OBTURATEUR"], { width: 512, height: 128, color: "rgba(200,195,180,0.55)" });
-    if (c.kind === "module" && c.needy) return makePlateTexture(["PARASITE", "EN VEILLE"], { width: 512, height: 256, bg: "#2c2d2e", fg: "#c9c4b4" });
     return null;
   }, [c]);
   const status = useMemo(
@@ -217,7 +218,11 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
       {regular && status && <StatusLamp texture={status} solved={solved} position={[corner - 0.002, corner - 0.002, 0.0098]} />}
       {def && c.kind === "module" && (
         <group position={[0, 0, 0.010]}>
-          <ModuleHost moduleId={c.moduleId} index={c.index} state={props.moduleStates[c.index]} onModuleAction={props.onModuleAction} active={active && !solved && !props.locked} />
+          {c.needy ? (
+            <ModuleHost moduleId={c.moduleId} index={c.index} state={props.needyStates[c.index]} onModuleAction={props.onNeedyAction} active={active && !props.locked} />
+          ) : (
+            <ModuleHost moduleId={c.moduleId} index={c.index} state={props.moduleStates[c.index]} onModuleAction={props.onModuleAction} active={active && !solved && !props.locked} />
+          )}
         </group>
       )}
     </group>

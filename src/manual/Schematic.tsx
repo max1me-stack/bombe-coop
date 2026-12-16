@@ -295,3 +295,73 @@ export function RelaysSchematic({ n }: { n: string }) {
     </Figure>
   );
 }
+
+export function RadioSchematic({ n }: { n: string }) {
+  return (
+    <Figure n={n} caption="Poste radio, vue de face" legend="A haut-parleur · B voyant APPEL · C indicateur de signal · D bande du téléscripteur (défi) · E compteur DÉLAI · F touches à plaquette">
+      <Plate>
+        <circle cx="122" cy="62" r="34" />
+        {Array.from({ length: 5 }, (_, r) => <path key={r} d={`M${98 + (r % 2) * 3} ${44 + r * 9} H${146 - (r % 2) * 3}`} strokeDasharray="1.5 3" />)}
+        <circle cx="160" cy="106" r="4" />
+        <rect x="172" y="24" width="62" height="24" />
+        <path d="M184 44 A22 22 0 0 1 222 44" strokeWidth="0.8" />
+        <path d="M203 46 L214 32" />
+        <rect x="172" y="56" width="62" height="20" rx="2" />
+        <rect x="178" y="61" width="50" height="11" />
+        <Label x={203} y={70}>K-T</Label>
+        <rect x="186" y="84" width="34" height="16" />
+        <path d="M203 84 V100" />
+        <Label x={194} y={95}>3</Label>
+        <Label x={212} y={95}>8</Label>
+        {Array.from({ length: 6 }, (_, i) => {
+          const x = 86 + (i % 3) * 52;
+          const y = 120 + Math.floor(i / 3) * 34;
+          return (
+            <g key={i}>
+              <rect x={x} y={y} width="44" height="24" rx="3" />
+              <rect x={x + 4} y={y + 5} width="36" height="14" strokeWidth="0.8" />
+            </g>
+          );
+        })}
+      </Plate>
+      <Callout x1={92} y1={50} x2={30} y2={30} l="A" />
+      <Callout x1={156} y1={106} x2={30} y2={70} l="B" />
+      <Callout x1={234} y1={30} x2={290} y2={30} l="C" />
+      <Callout x1={234} y1={66} x2={290} y2={70} l="D" />
+      <Callout x1={220} y1={92} x2={290} y2={110} l="E" />
+      <Callout x1={86} y1={150} x2={30} y2={150} l="F" />
+    </Figure>
+  );
+}
+
+export function RadiationSchematic({ n }: { n: string }) {
+  return (
+    <Figure n={n} caption="Compteur de radiation, vue de face" legend="A cadran RAYONNEMENT (zone hachurée 80-100) · B compteur ISOTOPE · C râtelier, barres 1 à 4 · D fourreau INSÉRER">
+      <Plate>
+        <rect x="80" y="20" width="150" height="70" />
+        <path d="M110 80 A48 48 0 0 1 200 80" />
+        <path d="M188 58 A48 48 0 0 1 200 80" strokeWidth="5" strokeDasharray="1.5 1.5" />
+        <path d="M155 84 L130 52" />
+        <rect x="192" y="102" width="40" height="18" />
+        <Label x={212} y={115}>47</Label>
+        {Array.from({ length: 4 }, (_, i) => {
+          const x = 88 + i * 20;
+          return (
+            <g key={i}>
+              <circle cx={x + 4} cy={104} r="3" />
+              <path d={`M${x} 108 V170 H${x + 8} V108 Z`} />
+              <path d={`M${x + 8} 112 H${x + 11} V${130 + i * 6} H${x + 8}`} />
+              <Label x={x + 4} y={182}>{i + 1}</Label>
+            </g>
+          );
+        })}
+        <rect x="190" y="140" width="46" height="22" rx="3" />
+        <path d="M205 140 H221" strokeWidth="2.5" />
+      </Plate>
+      <Callout x1={100} y1={30} x2={30} y2={30} l="A" />
+      <Callout x1={232} y1={110} x2={290} y2={100} l="B" />
+      <Callout x1={88} y1={140} x2={30} y2={140} l="C" />
+      <Callout x1={236} y1={152} x2={290} y2={152} l="D" />
+    </Figure>
+  );
+}

@@ -1,0 +1,119 @@
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { ease } from "../modules/view";
+import { MONO_FONT, makeCanvasTexture } from "./textures";
+import { Screw, Worn } from "./wear";
+
+/** Digits 0-9 around a drum, one tenth of the circumference each, painted white on black. */
+let drumTexture: THREE.CanvasTexture | null = null;
+function digitsTexture() {
+  if (!drumTexture) {
+    drumTexture = makeCanvasTexture(640, 96, (ctx) => {
+      ctx.fillStyle = "#121212";
+      ctx.fillRect(0, 0, 640, 96);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `bold 62px ${MONO_FONT}`;
+      for (let d = 0; d < 10; d++) {
+        ctx.save();
+        // Drawn on its side: once the drum lies along x, the glyph stands upright.
+        ctx.translate(d * 64 + 32, 48);
+        ctx.rotate(Math.PI / 2);
+        ctx.fillStyle = "#ece6d6";
+        ctx.fillText(String(d), 0, 3);
+        ctx.restore();
+        // Thin rule between digits, as on a printed drum
+        ctx.fillStyle = "rgba(255,255,255,0.07)";
+        ctx.fillRect(d * 64, 0, 1, 96);
+      }
+    });
+  }
+  return drumTexture;
+}
+
+const angleOf = (d: number) => -((d + 0.5) / 10) * Math.PI * 2;
+
+/** One drum: eases to its digit the short way round, like a real counter rolling over. */
+function Drum({ digit, x, r, w }: { digit: number; x: number; r: number; w: number }) {
+  const ref = useRef<THREE.Mesh>(null);
+  const cur = useRef(angleOf(digit));
+  useFrame((_, dt) => {
+    if (!ref.current) return;
+    let target = angleOf(digit);
+    while (target - cur.current > Math.PI) target -= Math.PI * 2;
+    while (target - cur.current < -Math.PI) target += Math.PI * 2;
+    cur.current += (target - cur.current) * ease(14, dt);
+    ref.current.rotation.y = cur.current;
+  });
+  const map = useMemo(digitsTexture, []);
+  return (
+    <group position={[x, 0, -r + 0.0045]} rotation={[0, 0, Math.PI / 2]}>
+      <mesh ref={ref} rotation={[0, cur.current, 0]}>
+        <cylinderGeometry args={[r, r, w, 40]} />
+        <meshStandardMaterial map={map} roughness={0.6} metalness={0.1} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Mechanical drum counter behind a bezel, the digits rolling into place. `value` is a string of
+ * digits (one drum each). `h` = height of the window in metres.
+ */
+export function Drums({ value, position, h = 0.016, label }: { value: string; position: [number, number, number]; h?: number; label?: THREE.Texture }) {
+  const n = value.length;
+  const w = h * 0.72;
+  const gap = h * 0.12;
+  // One digit per tenth of the circumference: the radius makes one digit fill the window.
+  const r = (h * 10) / (2 * Math.PI) * 0.95;
+  const winW = n * w + (n - 1) * gap;
+  const frame = h * 0.32;
+  const outerW = winW + frame * 2;
+  const outerH = h + frame * 2;
+  const bezel = <Worn kind="metal" color="#2c2d2b" seed={`drums${position.join()}`} metalness={0.75} roughness={0.45} />;
+  return (
+    <group position={position}>
+      {/* Dark recess behind the drums */}
+      <mesh position={[0, 0, 0.0004]}>
+        <planeGeometry args={[winW, h]} />
+        <meshStandardMaterial color="#060606" roughness={0.9} />
+      </mesh>
+      {Array.from(value).map((c, i) => (
+        <Drum key={i} digit={Number(c) || 0} x={-winW / 2 + w / 2 + i * (w + gap)} r={r} w={w} />
+      ))}
+      {/* Bezel: four bars around the window, so the drums show only their front */}
+      {[
+        [0, (h + frame) / 2, outerW, frame],
+        [0, -(h + frame) / 2, outerW, frame],
+        [-(winW + frame) / 2, 0, frame, h],
+        [(winW + frame) / 2, 0, frame, h],
+      ].map(([x, y, bw, bh], i) => (
+        <mesh key={i} position={[x!, y!, 0.003]} castShadow>
+          <boxGeometry args={[bw!, bh!, 0.006]} />
+          {bezel}
+        </mesh>
+      ))}
+      {/* Separators between drums */}
+      {Array.from({ length: n - 1 }, (_, i) => (
+        <mesh key={`s${i}`} position={[-winW / 2 + (i + 1) * (w + gap) - gap / 2, 0, 0.0035]}>
+          <boxGeometry args={[gap, h, 0.007]} />
+          {bezel}
+        </mesh>
+      ))}
+      {/* Glass over the window */}
+      <mesh position={[0, 0, 0.0062]}>
+        <planeGeometry args={[winW, h]} />
+        <meshPhysicalMaterial transparent opacity={0.12} roughness={0.05} metalness={0} clearcoat={1} color="#dfe8e6" depthWrite={false} />
+      </mesh>
+      {label && (
+        <mesh position={[0, -outerH / 2 - h * 0.36, 0.0003]}>
+          <planeGeometry args={[outerW * 1.4, h * 0.5]} />
+          <meshStandardMaterial map={label} transparent roughness={0.8} polygonOffset polygonOffsetFactor={-2} />
+        </mesh>
+      )}
+      <Screw position={[-outerW / 2 - h * 0.28, 0, 0.001]} size={h * 0.34} />
+      <Screw position={[outerW / 2 + h * 0.28, 0, 0.001]} size={h * 0.34} />
+    </group>
+  );
+}

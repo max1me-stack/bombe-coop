@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FACTORIES, generateBomb, MATRICULE_DIGITS, MAX_CELLS, MAX_SEALS, SLOTS_PER_FACE, YEAR_MAX, YEAR_MIN } from "../src/core/bomb";
+import { FACTORIES, generateBomb, moduleRules, MATRICULE_DIGITS, MAX_CELLS, MAX_SEALS, SLOTS_PER_FACE, YEAR_MAX, YEAR_MIN } from "../src/core/bomb";
 import { DIFFICULTIES } from "../src/core/difficulty";
 import { CODE_ALPHABET, parseCode } from "../src/core/seed";
 import { Rng } from "../src/core/rng";
@@ -61,6 +61,37 @@ describe("bomb generation", () => {
       const bomb = generateBomb(parseCode(`ABCD-${d.digit}0`)!);
       const hasBack = bomb.slots.some((s) => s.face === "back");
       expect(hasBack).toBe(d.modules + d.needy > SLOTS_PER_FACE - 1);
+    }
+  });
+});
+
+describe("needy modules", () => {
+  it("Opérateur: the radio; Vétéran: one of the two; Section D: both; Recrue: none", () => {
+    const seenVeteran = new Set<string>();
+    for (const c of randomCodes(400)) {
+      const g = parseCode(c)!;
+      const bomb = generateBomb(g);
+      const needy = bomb.slots.flatMap((s) => (s.content.kind === "module" && s.content.needy ? [s.content.moduleId] : []));
+      expect(bomb.needyStates).toHaveLength(needy.length);
+      expect(needy).toHaveLength(g.difficulty.needy);
+      if (g.difficulty.id === "operateur") expect(needy).toEqual(["radio"]);
+      if (g.difficulty.id === "veteran") seenVeteran.add(needy[0]!);
+      if (g.difficulty.id === "sectionD") expect([...needy].sort()).toEqual(["radiation", "radio"]);
+    }
+    expect([...seenVeteran].sort()).toEqual(["radiation", "radio"]);
+  });
+});
+
+describe("fixed manual", () => {
+  it("every module, needy ones included, has the same rules on every fixed-manual game, and different ones otherwise", async () => {
+    const { MODULE_LOGICS } = await import("../src/modules/logicRegistry");
+    const a = parseCode("K7RX-21")!;
+    const b = parseCode("MPZ3-41")!;
+    const c = parseCode("K7RX-20")!;
+    const d = parseCode("MPZ3-40")!;
+    for (const m of MODULE_LOGICS) {
+      expect(moduleRules(a, m.id), m.id).toEqual(moduleRules(b, m.id));
+      expect(moduleRules(c, m.id), m.id).not.toEqual(moduleRules(d, m.id));
     }
   });
 });

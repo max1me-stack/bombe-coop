@@ -25,6 +25,12 @@ import { HarnessManualView } from "./harness/ManualView";
 import { relaysLogic } from "./relays/logic";
 import { RelaysBombView } from "./relays/BombView";
 import { RelaysManualView } from "./relays/ManualView";
+import { radioLogic } from "./radio/logic";
+import { RadioBombView } from "./radio/BombView";
+import { RadioManualView } from "./radio/ManualView";
+import { radiationLogic } from "./radiation/logic";
+import { RadiationBombView } from "./radiation/BombView";
+import { RadiationManualView } from "./radiation/ManualView";
 import type { ModuleDefinition } from "./view";
 
 /** Logic + 3D view + manual section of each module. Order = order in the manual. */
@@ -38,6 +44,8 @@ export const MODULES: readonly ModuleDefinition[] = [
   { logic: barrelLogic, BombView: BarrelBombView, ManualView: BarrelManualView },
   { logic: harnessLogic, BombView: HarnessBombView, ManualView: HarnessManualView },
   { logic: relaysLogic, BombView: RelaysBombView, ManualView: RelaysManualView },
+  { logic: radioLogic, BombView: RadioBombView, ManualView: RadioManualView },
+  { logic: radiationLogic, BombView: RadiationBombView, ManualView: RadiationManualView },
 ];
 
 export function getModule(id: string): ModuleDefinition | undefined {

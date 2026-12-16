@@ -18,8 +18,12 @@ import { harnessLogic } from "./harness/logic";
 import { HarnessManualView } from "./harness/ManualView";
 import { relaysLogic } from "./relays/logic";
 import { RelaysManualView } from "./relays/ManualView";
+import { radioLogic } from "./radio/logic";
+import { RadioManualView } from "./radio/ManualView";
+import { radiationLogic } from "./radiation/logic";
+import { RadiationManualView } from "./radiation/ManualView";
 import type { ManualViewProps } from "./view";
-import { BreakersSchematic, DialSchematic, PatchSchematic, ScopeSchematic, TapeSchematic, OrdersSchematic, BarrelSchematic, HarnessSchematic, RelaysSchematic } from "../manual/Schematic";
+import { BreakersSchematic, DialSchematic, PatchSchematic, ScopeSchematic, TapeSchematic, OrdersSchematic, BarrelSchematic, HarnessSchematic, RelaysSchematic, RadioSchematic, RadiationSchematic } from "../manual/Schematic";
 
 /** Manual sections only (no Three.js), in manual order. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,4 +37,11 @@ export const MANUAL_SECTIONS: ReadonlyArray<{ logic: AnyModuleLogic; ManualView:
   { logic: barrelLogic, ManualView: BarrelManualView, Schematic: BarrelSchematic },
   { logic: harnessLogic, ManualView: HarnessManualView, Schematic: HarnessSchematic },
   { logic: relaysLogic, ManualView: RelaysManualView, Schematic: RelaysSchematic },
+];
+
+/** Needy modules, in their own chapter of the manual. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const NEEDY_SECTIONS: ReadonlyArray<{ logic: AnyModuleLogic; ManualView: FC<ManualViewProps<any>>; Schematic: FC<{ n: string }> }> = [
+  { logic: radioLogic, ManualView: RadioManualView, Schematic: RadioSchematic },
+  { logic: radiationLogic, ManualView: RadiationManualView, Schematic: RadiationSchematic },
 ];

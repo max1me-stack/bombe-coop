@@ -62,4 +62,6 @@ export interface Bomb {
   slots: Slot[];
   /** Initial state of each regular module, by index. */
   moduleStates: unknown[];
+  /** Initial state of each needy module, by needy index. */
+  needyStates: unknown[];
 }

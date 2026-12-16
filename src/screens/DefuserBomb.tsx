@@ -54,11 +54,48 @@ export function DefuserBomb({ bomb, onEnd, onQuit, reported = false }: { bomb: B
     for (const s of bomb.slots) if (s.content.kind === "module" && !s.content.needy) ids[s.content.index] = s.content.moduleId;
     return ids;
   }, [bomb]);
+  /** Module id of each needy module index. */
+  const needyIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const s of bomb.slots) if (s.content.kind === "module" && s.content.needy) ids[s.content.index] = s.content.moduleId;
+    return ids;
+  }, [bomb]);
+  const needyStates = useRef<unknown[]>([...bomb.needyStates]);
   const rules = useMemo(() => {
     const cache = new Map<string, unknown>();
-    for (const id of new Set(moduleIds)) cache.set(id, moduleRules(bomb.game, id));
+    for (const id of new Set([...moduleIds, ...needyIds])) cache.set(id, moduleRules(bomb.game, id));
     return cache;
-  }, [bomb, moduleIds]);
+  }, [bomb, moduleIds, needyIds]);
+
+  /** Needy modules run on their own clock, only while the bomb is live. */
+  const tickNeedy = useCallback(
+    (dt: number) => {
+      let strikes = 0;
+      needyIds.forEach((id, i) => {
+        const logic = getLogic(id);
+        if (!logic.tick) return;
+        const r = logic.tick(needyStates.current[i], dt, { info: bomb.info, rules: rules.get(id) });
+        needyStates.current[i] = r.state;
+        if (r.result === "strike") strikes++;
+      });
+      if (strikes) setGame((g) => Array.from({ length: strikes }).reduce<GameState>((acc) => strike(acc), g));
+    },
+    [bomb, needyIds, rules],
+  );
+  const tickNeedyRef = useRef(tickNeedy);
+  tickNeedyRef.current = tickNeedy;
+
+  const onNeedyAction = useCallback(
+    (index: number, action: unknown) => {
+      const id = needyIds[index];
+      if (!id || gameRef.current.status !== "running") return;
+      const r = getLogic(id).apply(needyStates.current[index], action, { info: bomb.info, rules: rules.get(id) });
+      needyStates.current[index] = r.state;
+      setVersion((v) => v + 1);
+      if (r.result === "strike") setGame((g) => strike(g));
+    },
+    [bomb, needyIds, rules],
+  );
 
   const dispatch = useCallback(
     (index: number, actions: unknown[]) => {
@@ -91,7 +128,10 @@ export function DefuserBomb({ bomb, onEnd, onQuit, reported = false }: { bomb: B
       const dt = now - last;
       last = now;
       lastFrame.current = now;
-      if (readyRef.current) setGame((g) => tick(g, dt));
+      if (readyRef.current) {
+        if (gameRef.current.status === "running") tickNeedyRef.current(dt);
+        setGame((g) => tick(g, dt));
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -131,6 +171,12 @@ export function DefuserBomb({ bomb, onEnd, onQuit, reported = false }: { bomb: B
     dispatch(nextUnsolved, logic.solution(states.current[nextUnsolved], { info: bomb.info, rules: rules.get(id) }));
   };
 
+  const devQuiet = () => {
+    needyIds.forEach((id, i) => {
+      for (const a of getLogic(id).solution(needyStates.current[i], { info: bomb.info, rules: rules.get(id) })) onNeedyAction(i, a);
+    });
+  };
+
   return (
     <div className={`bomb-screen${game.status === "exploded" ? " exploding" : ""}`}>
       <BombScene
@@ -143,6 +189,8 @@ export function DefuserBomb({ bomb, onEnd, onQuit, reported = false }: { bomb: B
         onSelect={setSelected}
         moduleStates={states.current}
         onModuleAction={onModuleAction}
+        needyStates={needyStates.current}
+        onNeedyAction={onNeedyAction}
         exploded={game.status === "exploded"}
         locked={game.status !== "running"}
         onReady={onReady}
@@ -190,6 +238,11 @@ export function DefuserBomb({ bomb, onEnd, onQuit, reported = false }: { bomb: B
           <button className="btn btn-small" disabled={nextUnsolved === undefined} onClick={devSolve}>
             ✓ Résoudre le module {nextUnsolved !== undefined ? nextUnsolved + 1 : "—"}
           </button>
+          {needyIds.length > 0 && (
+            <button className="btn btn-small" onClick={devQuiet}>
+              ◌ Calmer les parasites
+            </button>
+          )}
         </aside>
       )}
     </div>

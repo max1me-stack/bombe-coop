@@ -24,8 +24,16 @@ export interface ModuleLogic<Rules, State, Action> {
   /** Visible state of one instance, from the bomb seed. May use rules to guarantee a unique solution. */
   generate(rng: Rng, info: BombInfo, rules: Rules): State;
   apply(state: State, action: Action, ctx: ModuleCtx<Rules>): { state: State; result: ModuleResult };
-  /** A sequence of actions that solves the module from `state` (tests + dev button). */
+  /**
+   * A sequence of actions that solves the module from `state` (tests + dev button). For a needy
+   * module: the actions that quiet it right now (empty when it is asleep).
+   */
   solution(state: State, ctx: ModuleCtx<Rules>): Action[];
+  /**
+   * Needy modules only: advances the module's own clock by `dtMs` of real time. Wakes up, runs its
+   * countdown and returns "strike" when the countdown runs out. Never "solved".
+   */
+  tick?(state: State, dtMs: number, ctx: ModuleCtx<Rules>): { state: State; result: ModuleResult };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

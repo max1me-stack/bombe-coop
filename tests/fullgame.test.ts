@@ -32,6 +32,6 @@ describe("full bombs", () => {
       }
     }
     // Every implemented module came up at least once.
-    expect([...seen].sort()).toEqual(MODULE_LOGICS.map((m) => m.id).sort());
+    expect([...seen].sort()).toEqual(MODULE_LOGICS.filter((m) => m.kind === "regular").map((m) => m.id).sort());
   });
 });

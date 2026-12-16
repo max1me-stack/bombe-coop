@@ -5,7 +5,7 @@ import { ExpertBar } from "../net/ExpertBar";
 import { FACTORIES, MATRICULE_VOWELS, MAX_CELLS, MAX_SEALS, YEAR_MAX, YEAR_MIN } from "../core/bomb";
 import { parseCode } from "../core/seed";
 import { moduleRules } from "../core/bomb";
-import { MANUAL_SECTIONS } from "../modules/manualRegistry";
+import { MANUAL_SECTIONS, NEEDY_SECTIONS } from "../modules/manualRegistry";
 import type { GameCode } from "../core/types";
 
 function CodeEntry({ onOpen, onBack }: { onOpen(g: GameCode): void; onBack(): void }) {
@@ -79,7 +79,7 @@ function Stamp({ children, className, tone = "red" }: { children: ReactNode; cla
 const copyNumber = (code: string) => String(new Rng(`${code}-copy`).int(1, 40)).padStart(2, "0");
 
 function ManualDocument({ game, onClose }: { game: GameCode; onClose(): void }) {
-  const total = MANUAL_SECTIONS.length + 2;
+  const total = MANUAL_SECTIONS.length + 1 + NEEDY_SECTIONS.length;
   const stainAt = new Rng(`${game.code}-stain`).int(0, MANUAL_SECTIONS.length - 1);
   return (
     <div className="manual-screen">
@@ -93,6 +93,11 @@ function ManualDocument({ game, onClose }: { game: GameCode; onClose(): void }) 
           </a>
         ))}
         <a href="#parasites">3. Modules parasites</a>
+        {NEEDY_SECTIONS.map(({ logic }, i) => (
+          <a key={logic.id} href={`#module-${logic.id}`} className="toc-sub">
+            3.{i + 1} {logic.name}
+          </a>
+        ))}
         <hr />
         <p className="toc-meta">
           Partie <strong>{game.code}</strong>
@@ -199,13 +204,30 @@ function ManualDocument({ game, onClose }: { game: GameCode; onClose(): void }) 
           </Sheet>
         ))}
 
-        <Sheet page={total} total={total} code={game.code}>
-          <section id="parasites">
-            <h2>3. Modules parasites</h2>
-            <p className="placeholder">[Procédures à venir.]</p>
-            <p className="placeholder">[Autres modules : à venir.]</p>
-          </section>
-        </Sheet>
+        {NEEDY_SECTIONS.map(({ logic, ManualView, Schematic }, i) => (
+          <Sheet key={logic.id} page={MANUAL_SECTIONS.length + 2 + i} total={total} code={game.code}>
+            <section id={`module-${logic.id}`} className="module-section">
+              {i === 0 && (
+                <>
+                  <h2 id="parasites">3. Modules parasites</h2>
+                  <p>
+                    Un module parasite ne se neutralise jamais et n'a pas de témoin ✓. Il se réveille à intervalles irréguliers et doit être
+                    calmé à temps, puis se rendort jusqu'au réveil suivant. Il n'empêche pas le désamorçage : la caisse est désamorcée quand
+                    tous les autres modules sont neutralisés.
+                  </p>
+                </>
+              )}
+              <h3>
+                3.{i + 1} {logic.name}
+              </h3>
+              <Schematic n={`3.${i + 1}`} />
+              <ManualView rules={moduleRules(game, logic.id)} />
+              <Stamp className="stamp-checked" tone="blue">
+                VÉRIFIÉ
+              </Stamp>
+            </section>
+          </Sheet>
+        ))}
       </div>
     </div>
   );

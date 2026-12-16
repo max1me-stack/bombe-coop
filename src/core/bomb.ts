@@ -12,8 +12,16 @@ export const SLOT_COLUMNS = 3;
 export const SLOT_ROWS = 2;
 export const SLOTS_PER_FACE = SLOT_COLUMNS * SLOT_ROWS;
 
-/** Needy modules are not built yet: their slots hold a sleeping placeholder. */
-export const NEEDY_PLACEHOLDER = "needy-placeholder";
+/**
+ * Needy modules by level: Opérateur always gets the radio, Vétéran one of the two at random,
+ * Section D both (docs/MODULES.md §12).
+ */
+export function drawNeedy(rng: Rng, count: number, level: string): string[] {
+  const all = MODULE_LOGICS.filter((m) => m.kind === "needy").map((m) => m.id);
+  if (count <= 0 || !all.length) return [];
+  if (level === "operateur" && all.includes("radio")) return ["radio"];
+  return rng.shuffle(all).slice(0, count);
+}
 
 /**
  * Lays out the slots. Front slot 0 always holds the timer.
@@ -65,7 +73,7 @@ export function generateBomb(game: GameCode): Bomb {
   const d = game.difficulty;
   const pool = MODULE_LOGICS.filter((m) => m.kind === "regular").map((m) => ({ id: m.id, stars: m.stars }));
   const moduleIds = drawModules(root.derive("draw"), d.modules, DRAW_RULES[d.id], pool);
-  const needyIds = Array.from({ length: d.needy }, () => NEEDY_PLACEHOLDER);
+  const needyIds = drawNeedy(root.derive("needy"), d.needy, d.id);
   const slots = generateSlots(root.derive("slots"), moduleIds, needyIds);
 
   const regular = slots.flatMap((s) => (s.content.kind === "module" && !s.content.needy ? [s.content] : []));
@@ -74,7 +82,13 @@ export function generateBomb(game: GameCode): Bomb {
     const logic = getLogic(c.moduleId);
     return logic.generate(instanceRng(root, c.moduleId, c.index), info, logic.rules(rulesRng(rulesRoot, c.moduleId)));
   });
-  return { game, info, slots, moduleStates };
+  const needy = slots.flatMap((s) => (s.content.kind === "module" && s.content.needy ? [s.content] : []));
+  needy.sort((a, b) => a.index - b.index);
+  const needyStates = needy.map((c) => {
+    const logic = getLogic(c.moduleId);
+    return logic.generate(root.derive(`needy:${c.moduleId}:${c.index}`), info, logic.rules(rulesRng(rulesRoot, c.moduleId)));
+  });
+  return { game, info, slots, moduleStates, needyStates };
 }
 
 /** Rules of a module for this game (same object for the manual and the checks). */
