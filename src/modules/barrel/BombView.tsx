@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -6,7 +6,7 @@ import { playLever, playToggle } from "../../audio/sfx";
 import { MONO_FONT, makeCanvasTexture, makeWornStencil } from "../../three/textures";
 import { RCyl, Screw, Worn } from "../../three/wear";
 import { ease, frameStep, hoverProps, onPart, type BombViewProps } from "../view";
-import { CHAMBERS, ROMAN, type BarrelAction, type BarrelState, type Detonator, type Head } from "./logic";
+import { CHAMBERS, ROMAN, type BarrelAction, type BarrelState, type Detonator } from "./logic";
 
 const CENTER: [number, number] = [-0.012, -0.012];
 const BARREL_R = 0.066;
@@ -76,52 +76,6 @@ function faceTexture() {
   });
 }
 
-/** What the loupe shows: the head of the detonator below it, magnified, with its engraved lot. */
-function loupeTexture(d: Detonator | null) {
-  return makeCanvasTexture(256, 256, (ctx) => {
-    const c = 128;
-    ctx.fillStyle = "#0b0b0b";
-    ctx.fillRect(0, 0, 256, 256);
-    if (!d) {
-      ctx.fillStyle = "#1b1b1b";
-      ctx.beginPath();
-      ctx.arc(c, c, 100, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#8f8a7e";
-      ctx.font = `bold 40px ${MONO_FONT}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("VIDE", c, c);
-      return;
-    }
-    ctx.fillStyle = "#5d5f61";
-    ctx.beginPath();
-    headPath(ctx, d.head, c, c, 104);
-    ctx.fill();
-    ctx.strokeStyle = "#2a2b2c";
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.font = `bold 62px ${MONO_FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(0,0,0,0.7)";
-    ctx.fillText(String(d.lot), c + 2, c + 3);
-    ctx.fillStyle = "#ece6d6";
-    ctx.fillText(String(d.lot), c, c);
-  });
-}
-
-function headPath(ctx: CanvasRenderingContext2D, head: Head, x: number, y: number, r: number) {
-  if (head === "round") ctx.arc(x, y, r, 0, Math.PI * 2);
-  else if (head === "hex") for (let i = 0; i <= 6; i++) ctx.lineTo(x + r * Math.cos((i * Math.PI) / 3), y + r * Math.sin((i * Math.PI) / 3));
-  else
-    for (let i = 0; i <= 24; i++) {
-      const rr = i % 2 ? r * 0.8 : r;
-      ctx.lineTo(x + rr * Math.cos((i * Math.PI) / 12), y + rr * Math.sin((i * Math.PI) / 12));
-    }
-  ctx.closePath();
-}
-
 /** Notched (gear-like) head, extruded once. */
 let notchedGeo: THREE.ExtrudeGeometry | null = null;
 function notchedGeometry() {
@@ -147,8 +101,27 @@ function notchedGeometry() {
   return notchedGeo;
 }
 
+/** Lot number engraved in the head: dark cut with a bright lower lip, on a transparent background. */
+const engravings = new Map<number, THREE.CanvasTexture>();
+function engravingTexture(lot: number) {
+  let t = engravings.get(lot);
+  if (!t) {
+    t = makeCanvasTexture(256, 256, (ctx) => {
+      ctx.font = `bold 92px ${MONO_FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.fillText(String(lot), 130, 133);
+      ctx.fillStyle = "rgba(18,18,18,0.92)";
+      ctx.fillText(String(lot), 128, 130);
+    });
+    engravings.set(lot, t);
+  }
+  return t;
+}
+
 /** Detonator as it stands in its chamber: copper body, steel head (z = 0 at the barrel face). */
-function DetonatorMesh({ d }: { d: Detonator }) {
+function DetonatorMesh({ d, engraved = false }: { d: Detonator; engraved?: boolean }) {
   return (
     <group>
       <mesh position={[0, 0, 0.002]} rotation={[Math.PI / 2, 0, 0]}>
@@ -172,11 +145,18 @@ function DetonatorMesh({ d }: { d: Detonator }) {
           <Worn kind="brushed" color="#a7a59d" seed={`head${d.lot}`} />
         </mesh>
       )}
-      {/* Firing pin socket in the middle of the head */}
-      <mesh position={[0, 0, 0.0117]}>
-        <circleGeometry args={[HEAD_R * 0.28, 16]} />
-        <meshStandardMaterial color="#1a1a1a" roughness={0.6} />
-      </mesh>
+      {engraved ? (
+        <mesh position={[0, 0, d.head === "notched" ? 0.0126 : 0.0118]}>
+          <planeGeometry args={[HEAD_R * 1.5, HEAD_R * 1.5]} />
+          <meshStandardMaterial map={engravingTexture(d.lot)} transparent roughness={0.5} metalness={0.4} />
+        </mesh>
+      ) : (
+        /* Firing pin socket in the middle of the head */
+        <mesh position={[0, 0, 0.0117]}>
+          <circleGeometry args={[HEAD_R * 0.28, 16]} />
+          <meshStandardMaterial color="#1a1a1a" roughness={0.6} />
+        </mesh>
+      )}
     </group>
   );
 }
@@ -212,9 +192,8 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
   const face = useMemo(faceTexture, []);
   const label = useMemo(() => makeWornStencil("EXTRAIRE", { width: 256, height: 64 }), []);
   const under = state.extracted[state.loupe] ? null : (state.chambers[state.loupe] ?? null);
-  const lens = useMemo(() => loupeTexture(under), [under]);
   const barrel = useRef<THREE.Group>(null);
-  const lensMat = useRef<THREE.MeshStandardMaterial>(null);
+  const magnified = useRef<THREE.Group>(null);
   const lever = useRef<THREE.Group>(null);
   const leverT = useRef(0);
   // Continuous target angle: each turn adds one step, so the barrel never spins the long way round.
@@ -240,14 +219,16 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
     }
   });
 
+  useLayoutEffect(() => {
+    if (barrel.current) barrel.current.rotation.z = angle.current;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useFrame((_, dt) => {
     const b = barrel.current;
     if (b) b.rotation.z += (angle.current - b.rotation.z) * ease(12, dt);
-    // The lens only reads once the barrel has settled on its notch.
-    if (lensMat.current && b) {
-      const settled = Math.abs(angle.current - b.rotation.z) < 0.04 ? 1 : 0;
-      lensMat.current.opacity += (settled - lensMat.current.opacity) * ease(18, dt);
-    }
+    // The magnified head only shows once the barrel has settled on its notch.
+    if (magnified.current && b) magnified.current.visible = Math.abs(angle.current - b.rotation.z) < 0.03;
     leverT.current = Math.max(0, leverT.current - dt);
     if (lever.current) {
       const target = leverT.current > 0 ? -0.022 : 0.022;
@@ -271,7 +252,7 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
           <circleGeometry args={[BARREL_R + 0.006, 64]} />
           <meshStandardMaterial color="#121212" roughness={0.8} />
         </mesh>
-        <group ref={barrel} rotation={[0, 0, angle.current]}>
+        <group ref={barrel}>
           <mesh position={[0, 0, BARREL_DEPTH / 2]} rotation={[Math.PI / 2, 0, 0]}>
             <RCyl args={[BARREL_R, BARREL_R, BARREL_DEPTH, 0.003, 72]} />
             <Worn kind="brushed" color="#6a6c6e" seed="barrel" />
@@ -307,13 +288,14 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
           <torusGeometry args={[0.0165, 0.0024, 12, 40]} />
           <Worn kind="brushed" color="#9b978c" seed="loupe" />
         </mesh>
-        <mesh position={[0, 0, -0.0005]}>
-          <circleGeometry args={[0.0158, 40]} />
-          <meshStandardMaterial ref={lensMat} map={lens} transparent opacity={1} roughness={0.3} emissive="#ffffff" emissiveMap={lens} emissiveIntensity={0.25} />
-        </mesh>
-        <mesh position={[0, 0, 0.0018]} scale={[1, 1, 0.25]}>
-          <sphereGeometry args={[0.0158, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <meshPhysicalMaterial color="#ffffff" transparent opacity={0.12} roughness={0.03} clearcoat={1} />
+        {/* What the lens magnifies: the head below, larger, with its engraved lot. Shown once the barrel has settled. */}
+        <group ref={magnified} position={[0, 0, -0.0172]} scale={1.3}>
+          {under && <DetonatorMesh d={under} engraved />}
+        </group>
+        {/* Convex glass: bright rim reflections, faint tint */}
+        <mesh position={[0, 0, 0.0004]} scale={[1, 1, 0.3]}>
+          <sphereGeometry args={[0.0158, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshPhysicalMaterial color="#e8f0f0" transparent opacity={0.16} roughness={0.02} metalness={0} clearcoat={1} clearcoatRoughness={0.02} ior={1.5} specularIntensity={1} />
         </mesh>
       </group>
       {/* Bracket from the loupe ring up to the plate */}
@@ -353,7 +335,7 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
           </mesh>
           <mesh position={[0, 0, 0.016]} rotation={[0, 0, Math.PI / 2]}>
             <RCyl args={[0.0055, 0.006, 0.03, 0.0025, 24]} />
-            <Worn kind="plastic" color="#d9d4c6" seed="xknob" roughness={0.4} />
+            <Worn kind="brushed" color="#b9b6ae" seed="xknob" metalness={0.9} roughness={0.3} />
           </mesh>
         </group>
         <mesh position={[0, -0.05, 0.001]}>
@@ -362,20 +344,25 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
         </mesh>
       </group>
 
-      {/* Turning arrows, either side of the barrel bottom */}
+      {/* Turning buttons, either side of the barrel bottom. The handler sits on the whole group so the
+          engraved arrow on top does not swallow the click. */}
       {([-1, 1] as const).map((dir) => (
-        <group key={dir} position={[CENTER[0] + dir * 0.088, CENTER[1] - 0.05, 0]}>
-          <mesh
-            position={[0, 0, 0.004]}
-            rotation={[Math.PI / 2, 0, 0]}
-            onClick={onPart(active, () => onAction({ type: "turn", dir: dir === 1 ? -1 : 1 }))}
-            {...hoverProps(active)}
-          >
-            <RCyl args={[0.009, 0.0095, 0.008, 0.0018, 24]} />
+        <group
+          key={dir}
+          position={[CENTER[0] + dir * 0.09, CENTER[1] - 0.052, 0]}
+          onClick={onPart(active, () => onAction({ type: "turn", dir: dir === 1 ? -1 : 1 }))}
+          {...hoverProps(active)}
+        >
+          <mesh position={[0, 0, 0.0012]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.016, 0.016, 0.0024, 32]} />
+            <Worn kind="metal" color="#55575a" seed={`turncol${dir}`} />
+          </mesh>
+          <mesh position={[0, 0, 0.006]} rotation={[Math.PI / 2, 0, 0]}>
+            <RCyl args={[0.0128, 0.0134, 0.01, 0.0025, 32]} />
             <Worn kind="plastic" color="#1d1e1f" seed={`turn${dir}`} roughness={0.4} />
           </mesh>
-          <mesh position={[0, 0, 0.0082]}>
-            <planeGeometry args={[0.014, 0.014]} />
+          <mesh position={[0, 0, 0.0112]}>
+            <planeGeometry args={[0.02, 0.02]} />
             <meshStandardMaterial map={arrowTexture(dir)} transparent roughness={0.6} />
           </mesh>
         </group>

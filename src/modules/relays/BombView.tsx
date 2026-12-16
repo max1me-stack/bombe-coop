@@ -14,22 +14,44 @@ const BOX: [number, number, number] = [0.064, 0.07, 0.012];
 const WIN_Y = 0.013;
 const BTN_Y = -0.017;
 
-/** Flag faces: I = black letter on a white flag, O = white letter on a black flag. */
-const flags = new Map<string, THREE.CanvasTexture>();
-function flagTexture(letter: "I" | "O") {
-  let t = flags.get(letter);
+/**
+ * Little cathode-ray display: I glows bright white, O is a dimmer grey, both drawn as phosphor
+ * characters with scan lines and a soft halo.
+ */
+const screens = new Map<string, THREE.CanvasTexture>();
+function screenTexture(letter: "I" | "O" | "") {
+  let t = screens.get(letter);
   if (!t) {
-    const light = letter === "I";
     t = makeCanvasTexture(128, 96, (ctx) => {
-      ctx.fillStyle = light ? "#ece7da" : "#161616";
+      const bg = ctx.createRadialGradient(64, 48, 10, 64, 48, 80);
+      bg.addColorStop(0, "#1c1f1f");
+      bg.addColorStop(1, "#070808");
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, 128, 96);
-      ctx.fillStyle = light ? "#141414" : "#ece7da";
-      ctx.font = `bold 78px ${MONO_FONT}`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(letter, 64, 52);
+      if (letter) {
+        const bright = letter === "I";
+        ctx.font = `bold 70px ${MONO_FONT}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = bright ? "rgba(255,255,255,0.95)" : "rgba(160,165,165,0.7)";
+        ctx.shadowBlur = bright ? 16 : 9;
+        ctx.fillStyle = bright ? "#ffffff" : "#8d9292";
+        ctx.fillText(letter, 64, 51);
+        ctx.shadowBlur = 0;
+      }
+      // Scan lines
+      for (let y = 0; y < 96; y += 3) {
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.fillRect(0, y, 128, 1);
+      }
+      // Curved glass vignette
+      const v = ctx.createRadialGradient(64, 48, 30, 64, 48, 78);
+      v.addColorStop(0, "rgba(0,0,0,0)");
+      v.addColorStop(1, "rgba(0,0,0,0.6)");
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, 128, 96);
     });
-    flags.set(letter, t);
+    screens.set(letter, t);
   }
   return t;
 }
@@ -58,7 +80,7 @@ function numberTexture(n: number) {
  */
 function Relay({ i, closed, delay, active, onPress }: { i: number; closed: boolean; delay: number; active: boolean; onPress(): void }) {
   const [x, y] = relayPos(i);
-  const flag = useRef<THREE.Group>(null);
+  const screen = useRef<THREE.MeshStandardMaterial>(null);
   const btn = useRef<THREE.Mesh>(null);
   const pressT = useRef(0);
   const shown = useRef(closed);
@@ -72,10 +94,15 @@ function Relay({ i, closed, delay, active, onPress }: { i: number; closed: boole
     const step = frameStep(dt);
     if (wait.current > 0) wait.current -= step;
     else shown.current = last.current;
-    // I faces front at rotation 0; O is on the back of the flag, half a turn round.
-    if (flag.current) {
-      const target = shown.current ? 0 : Math.PI;
-      flag.current.rotation.x += (target - flag.current.rotation.x) * ease(22, dt);
+    // The tube blanks for an instant while the relay switches, then shows the new state.
+    const m = screen.current;
+    if (m) {
+      const tex = screenTexture(wait.current > 0 && wait.current < 0.06 ? "" : shown.current ? "I" : "O");
+      if (m.map !== tex) {
+        m.map = tex;
+        m.emissiveMap = tex;
+        m.needsUpdate = true;
+      }
     }
     pressT.current = Math.max(0, pressT.current - step);
     if (btn.current) {
@@ -97,16 +124,11 @@ function Relay({ i, closed, delay, active, onPress }: { i: number; closed: boole
         <planeGeometry args={[0.03, 0.024]} />
         <meshStandardMaterial color="#050505" roughness={0.9} />
       </mesh>
-      <group ref={flag} position={[0, WIN_Y, BOX[2] + 0.0008]} rotation={[closed ? 0 : Math.PI, 0, 0]}>
-        <mesh position={[0, 0, 0.0002]}>
-          <planeGeometry args={[0.026, 0.019]} />
-          <meshStandardMaterial map={flagTexture("I")} roughness={0.6} />
-        </mesh>
-        <mesh position={[0, 0, -0.0002]} rotation={[Math.PI, 0, 0]}>
-          <planeGeometry args={[0.026, 0.019]} />
-          <meshStandardMaterial map={flagTexture("O")} roughness={0.6} />
-        </mesh>
-      </group>
+      {/* Display tube face */}
+      <mesh position={[0, WIN_Y, BOX[2] + 0.0006]}>
+        <planeGeometry args={[0.0296, 0.0236]} />
+        <meshStandardMaterial ref={screen} map={screenTexture(closed ? "I" : "O")} emissive="#ffffff" emissiveMap={screenTexture(closed ? "I" : "O")} emissiveIntensity={0.9} roughness={0.25} />
+      </mesh>
       <mesh position={[0, WIN_Y, BOX[2] + 0.0019]}>
         <planeGeometry args={[0.03, 0.024]} />
         <meshPhysicalMaterial color="#ffffff" transparent opacity={0.08} roughness={0.05} clearcoat={1} />
