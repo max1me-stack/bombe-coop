@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CameraControls } from "@react-three/drei";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -61,8 +61,25 @@ function Bench() {
   );
 }
 
-function CameraRig({ bomb, selected, viewToken }: { bomb: Bomb; selected: string | null; viewToken: number }) {
+function CameraRig({ bomb, selected, viewToken, onLeave }: { bomb: Bomb; selected: string | null; viewToken: number; onLeave(): void }) {
   const controls = useRef<ComponentRef<typeof CameraControls>>(null);
+  // Backing away from a module with the wheel leaves it, as Échap does: otherwise the module stays
+  // selected from afar and a click on it neither zooms back in nor reaches its parts reliably.
+  // Only once the camera has arrived near the module, so the zoom-in travel itself never counts.
+  const arrived = useRef(false);
+  useEffect(() => {
+    arrived.current = false;
+  }, [selected, viewToken]);
+  useFrame(() => {
+    const c = controls.current;
+    if (!c || !selected) return;
+    const far = c.distance > ZOOM_DISTANCE * 1.6;
+    if (!far) arrived.current = true;
+    else if (arrived.current) {
+      arrived.current = false;
+      onLeave();
+    }
+  });
   useEffect(() => {
     const c = controls.current;
     if (!c) return;
@@ -151,6 +168,8 @@ export function BombScene(props: BombSceneProps) {
     [notify],
   );
 
+  const leave = useCallback(() => onSelect(null), [onSelect]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onSelect(null);
@@ -207,7 +226,7 @@ export function BombScene(props: BombSceneProps) {
       <Bench />
       <Explosion active={!!props.exploded} />
       {props.onReady && <Warmup onReady={props.onReady} />}
-      <CameraRig bomb={props.bomb} selected={props.selected} viewToken={viewToken} />
+      <CameraRig bomb={props.bomb} selected={props.selected} viewToken={viewToken} onLeave={leave} />
     </Canvas>
   );
 }

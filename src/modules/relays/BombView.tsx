@@ -188,7 +188,8 @@ export function RelaysBombView({ state, onAction, active }: BombViewProps<Relays
     pressed.current = null;
   }, [state.closed, delays]);
   return (
-    <group>
+    // Scaled down to clear the solved lamp in the top right corner of the slot.
+    <group scale={0.86} position={[-0.006, -0.008, 0]}>
       {/* Mounting rails */}
       {[0, 1, 2].map((r) => (
         <mesh key={r} position={[0, relayPos(r * 3)[1], 0.0012]}>

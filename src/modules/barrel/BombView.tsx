@@ -285,7 +285,7 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
       {/* Extraction loupe, fixed over the top chamber */}
       <group position={[LOUPE[0], LOUPE[1], BARREL_DEPTH + 0.02]}>
         <mesh rotation={[0, 0, 0]}>
-          <torusGeometry args={[0.0165, 0.0024, 12, 40]} />
+          <torusGeometry args={[0.0215, 0.0026, 12, 48]} />
           <Worn kind="brushed" color="#9b978c" seed="loupe" />
         </mesh>
         {/* What the lens magnifies: the head below, larger, with its engraved lot. Shown once the barrel has settled. */}
@@ -294,20 +294,19 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
         </group>
         {/* Convex glass: bright rim reflections, faint tint */}
         <mesh position={[0, 0, 0.0004]} scale={[1, 1, 0.3]}>
-          <sphereGeometry args={[0.0158, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <sphereGeometry args={[0.0205, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
           <meshPhysicalMaterial color="#e8f0f0" transparent opacity={0.16} roughness={0.02} metalness={0} clearcoat={1} clearcoatRoughness={0.02} ior={1.5} specularIntensity={1} />
         </mesh>
       </group>
-      {/* Bracket from the loupe ring up to the plate */}
-      <mesh position={[LOUPE[0], 0.0815, 0.023]} rotation={[-0.5, 0, 0]}>
-        <boxGeometry args={[0.006, 0.079, 0.003]} />
+      {/* Short arm holding the loupe ring, pivoting on a post at the edge of the barrel */}
+      <mesh position={[LOUPE[0] + 0.0286, LOUPE[1] + 0.0214, BARREL_DEPTH + 0.02]} rotation={[0, 0, 0.6435]}>
+        <boxGeometry args={[0.03, 0.005, 0.003]} />
         <Worn kind="metal" color="#55575a" seed="bracket" />
       </mesh>
-      <mesh position={[LOUPE[0], 0.116, 0.004]}>
-        <boxGeometry args={[0.022, 0.01, 0.008]} />
-        <Worn kind="metal" color="#55575a" seed="bracketfoot" />
+      <mesh position={[LOUPE[0] + 0.04, LOUPE[1] + 0.03, (BARREL_DEPTH + 0.02) / 2]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.0028, 0.0034, BARREL_DEPTH + 0.02, 16]} />
+        <Worn kind="brushed" color="#7a7c7e" seed="post" />
       </mesh>
-
       {/* EXTRAIRE: a T-handle pulled down along a vertical slot, sprung back up */}
       <group position={[LEVER_X, 0.02, 0]}>
         <RoundedBox args={[0.034, 0.074, 0.008]} radius={0.002} smoothness={3} position={[0, 0, 0.004]}>
