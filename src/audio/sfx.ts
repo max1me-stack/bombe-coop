@@ -213,3 +213,22 @@ export function playPaper() {
   const t = a.currentTime + 0.01;
   burst(a, t, { freq: 5000, q: 0.7, dur: 0.35, gain: 0.05 });
 }
+
+/** Side cutters through a cloth-covered copper wire: crisp snip and a metallic click. */
+export function playCut() {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  burst(a, t, { freq: 6500, q: 3, dur: 0.03, gain: 0.35 });
+  burst(a, t + 0.012, { freq: 2200, q: 6, dur: 0.025, gain: 0.45 });
+  tick(a, t + 0.03, 0.25);
+}
+
+/** Relay armature closing or opening: sharp clack with a short ring. */
+export function playRelay(delay = 0) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01 + delay;
+  burst(a, t, { freq: 3200, q: 4, dur: 0.018, gain: 0.4 });
+  tone(a, t, { freq: 900, to: 700, dur: 0.05, gain: 0.08, type: "square" });
+}

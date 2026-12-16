@@ -215,3 +215,83 @@ export function OrdersSchematic({ n }: { n: string }) {
     </Figure>
   );
 }
+
+export function BarrelSchematic({ n }: { n: string }) {
+  const cx = 160, cy = 108;
+  return (
+    <Figure n={n} caption="Barillet de détonateurs, vue de face" legend="A loupe d'extraction (lot lisible ici) · B chambre et tête de détonateur · C numéro de chambre (I à VI) · D levier EXTRAIRE · E bac de récupération">
+      <Plate>
+        <circle cx={cx} cy={cy} r="52" />
+        <circle cx={cx} cy={cy} r="8" />
+        {Array.from({ length: 6 }, (_, i) => {
+          const a = -Math.PI / 2 + (i * Math.PI) / 3;
+          return <circle key={i} cx={cx + 32 * Math.cos(a)} cy={cy + 32 * Math.sin(a)} r="11" />;
+        })}
+        <polygon points={Array.from({ length: 6 }, (_, i) => `${cx + 7 * Math.cos((i * Math.PI) / 3)},${cy - 32 + 7 * Math.sin((i * Math.PI) / 3)}`).join(" ")} />
+        <rect x={cx - 16} y={cy - 92} width="32" height="20" rx="3" />
+        <circle cx={cx} cy={cy - 82} r="7" strokeDasharray="2 1.5" />
+        <rect x="216" y="40" width="14" height="40" rx="3" />
+        <path d="M223 40 L223 26" strokeWidth="3" />
+        <rect x="120" y="170" width="80" height="12" />
+      </Plate>
+      <Label x={cx + 44} y={cy + 30}>III</Label>
+      <Callout x1={cx - 16} y1={cy - 82} x2={30} y2={30} l="A" />
+      <Callout x1={cx - 30} y1={cy + 18} x2={30} y2={130} l="B" />
+      <Callout x1={cx + 50} y1={cy + 28} x2={290} y2={150} l="C" />
+      <Callout x1={230} y1={60} x2={290} y2={60} l="D" />
+      <Callout x1={200} y1={176} x2={290} y2={185} l="E" />
+    </Figure>
+  );
+}
+
+export function HarnessSchematic({ n }: { n: string }) {
+  const ys = [36, 60, 84, 108, 132, 156];
+  return (
+    <Figure n={n} caption="Faisceau d'amorçage, vue de face" legend="A barrette de gauche, bornes 1 à 6 · B barrette de droite, bornes A à F · C fil uni · D fil à rayure (traceur)">
+      <Plate>
+        <rect x="84" y="24" width="22" height="144" rx="2" />
+        <rect x="214" y="24" width="22" height="144" rx="2" />
+        {ys.map((y, i) => (
+          <g key={y}>
+            <circle cx="95" cy={y} r="5" />
+            <circle cx="225" cy={y} r="5" />
+            <Label x={76} y={y + 3}>{i + 1}</Label>
+            <Label x={244} y={y + 3}>{"ABCDEF"[i]}</Label>
+          </g>
+        ))}
+        <path d="M100 60 C150 60 170 132 220 132" strokeWidth="3" />
+        <path d="M100 108 C150 108 170 36 220 36" strokeWidth="3" strokeDasharray="6 3" />
+        <path d="M100 156 C150 156 170 84 220 84" strokeWidth="3" />
+      </Plate>
+      <Callout x1={84} y1={160} x2={30} y2={170} l="A" />
+      <Callout x1={236} y1={160} x2={290} y2={170} l="B" />
+      <Callout x1={150} y1={80} x2={30} y2={40} l="C" />
+      <Callout x1={170} y1={70} x2={290} y2={40} l="D" />
+    </Figure>
+  );
+}
+
+export function RelaysSchematic({ n }: { n: string }) {
+  return (
+    <Figure n={n} caption="Banc de relais, vue de face" legend="A numéro du relais · B fenêtre du drapeau (I fermé, O ouvert) · C bouton-poussoir">
+      <Plate>
+        {Array.from({ length: 9 }, (_, i) => {
+          const x = 88 + (i % 3) * 54;
+          const y = 26 + Math.floor(i / 3) * 54;
+          return (
+            <g key={i}>
+              <rect x={x} y={y} width="36" height="44" rx="2" />
+              <rect x={x + 9} y={y + 6} width="18" height="14" />
+              <Label x={x + 18} y={y + 17}>{i % 2 ? "O" : "I"}</Label>
+              <circle cx={x + 18} cy={y + 32} r="6" />
+              <Label x={x + 4} y={y - 3} anchor="start">{i + 1}</Label>
+            </g>
+          );
+        })}
+      </Plate>
+      <Callout x1={92} y1={23} x2={30} y2={30} l="A" />
+      <Callout x1={97} y1={45} x2={30} y2={80} l="B" />
+      <Callout x1={100} y1={58} x2={30} y2={130} l="C" />
+    </Figure>
+  );
+}

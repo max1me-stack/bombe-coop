@@ -12,8 +12,14 @@ import { tapeLogic } from "./tape/logic";
 import { TapeManualView } from "./tape/ManualView";
 import { ordersLogic } from "./orders/logic";
 import { OrdersManualView } from "./orders/ManualView";
+import { barrelLogic } from "./barrel/logic";
+import { BarrelManualView } from "./barrel/ManualView";
+import { harnessLogic } from "./harness/logic";
+import { HarnessManualView } from "./harness/ManualView";
+import { relaysLogic } from "./relays/logic";
+import { RelaysManualView } from "./relays/ManualView";
 import type { ManualViewProps } from "./view";
-import { BreakersSchematic, DialSchematic, PatchSchematic, ScopeSchematic, TapeSchematic, OrdersSchematic } from "../manual/Schematic";
+import { BreakersSchematic, DialSchematic, PatchSchematic, ScopeSchematic, TapeSchematic, OrdersSchematic, BarrelSchematic, HarnessSchematic, RelaysSchematic } from "../manual/Schematic";
 
 /** Manual sections only (no Three.js), in manual order. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,4 +30,7 @@ export const MANUAL_SECTIONS: ReadonlyArray<{ logic: AnyModuleLogic; ManualView:
   { logic: scopeLogic, ManualView: ScopeManualView, Schematic: ScopeSchematic },
   { logic: tapeLogic, ManualView: TapeManualView, Schematic: TapeSchematic },
   { logic: ordersLogic, ManualView: OrdersManualView, Schematic: OrdersSchematic },
+  { logic: barrelLogic, ManualView: BarrelManualView, Schematic: BarrelSchematic },
+  { logic: harnessLogic, ManualView: HarnessManualView, Schematic: HarnessSchematic },
+  { logic: relaysLogic, ManualView: RelaysManualView, Schematic: RelaysSchematic },
 ];

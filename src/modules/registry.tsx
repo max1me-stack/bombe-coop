@@ -16,6 +16,15 @@ import { TapeManualView } from "./tape/ManualView";
 import { ordersLogic } from "./orders/logic";
 import { OrdersBombView } from "./orders/BombView";
 import { OrdersManualView } from "./orders/ManualView";
+import { barrelLogic } from "./barrel/logic";
+import { BarrelBombView } from "./barrel/BombView";
+import { BarrelManualView } from "./barrel/ManualView";
+import { harnessLogic } from "./harness/logic";
+import { HarnessBombView } from "./harness/BombView";
+import { HarnessManualView } from "./harness/ManualView";
+import { relaysLogic } from "./relays/logic";
+import { RelaysBombView } from "./relays/BombView";
+import { RelaysManualView } from "./relays/ManualView";
 import type { ModuleDefinition } from "./view";
 
 /** Logic + 3D view + manual section of each module. Order = order in the manual. */
@@ -26,6 +35,9 @@ export const MODULES: readonly ModuleDefinition[] = [
   { logic: scopeLogic, BombView: ScopeBombView, ManualView: ScopeManualView },
   { logic: tapeLogic, BombView: TapeBombView, ManualView: TapeManualView },
   { logic: ordersLogic, BombView: OrdersBombView, ManualView: OrdersManualView },
+  { logic: barrelLogic, BombView: BarrelBombView, ManualView: BarrelManualView },
+  { logic: harnessLogic, BombView: HarnessBombView, ManualView: HarnessManualView },
+  { logic: relaysLogic, BombView: RelaysBombView, ManualView: RelaysManualView },
 ];
 
 export function getModule(id: string): ModuleDefinition | undefined {
