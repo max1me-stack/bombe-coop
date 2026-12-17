@@ -19,68 +19,104 @@ const KEY_POSITION: [number, number, number] = [1.2, 2.4, 1.6];
 /** Hanging lamp right above the middle of the crate. */
 const LAMP: [number, number, number] = [0, 0.92, 0];
 
-/** Poured concrete: grey grain, shuttering lines, damp stains. */
-function concreteTexture() {
-  const rng = new Rng("bunker-concrete");
-  const t = makeCanvasTexture(512, 512, (ctx) => {
+/**
+ * Concrete floor slabs laid in running bond (every other row shifted by half a slab): each slab
+ * its own shade, chamfered joints, a chipped corner now and then, fine grain and a few stains.
+ */
+function slabTexture() {
+  const S = 1024;
+  const COLS = 2;
+  const ROWS = 4;
+  const sw = S / COLS;
+  const sh = S / ROWS;
+  const rng = new Rng("bunker-slabs");
+  const t = makeCanvasTexture(S, S, (ctx) => {
     ctx.fillStyle = "#5d5b55";
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 5000; i++) {
+    ctx.fillRect(0, 0, S, S);
+    for (let r = 0; r < ROWS; r++) {
+      const shift = r % 2 ? sw / 2 : 0;
+      for (let c = -1; c < COLS; c++) {
+        const x = c * sw + shift;
+        const y = r * sh;
+        // Slab body: slightly different tone and a soft gradient across it
+        const tone = 82 + Math.round((rng.next() - 0.5) * 16);
+        const g = ctx.createLinearGradient(x, y, x + sw, y + sh);
+        g.addColorStop(0, `rgb(${tone + 4},${tone + 2},${tone - 4})`);
+        g.addColorStop(1, `rgb(${tone - 5},${tone - 6},${tone - 10})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, sw, sh);
+        // Chamfered joint: dark groove with a light lip on one side
+        ctx.fillStyle = "rgba(10,9,8,0.75)";
+        ctx.fillRect(x, y, sw, 4);
+        ctx.fillRect(x, y, 4, sh);
+        ctx.fillStyle = "rgba(255,255,255,0.07)";
+        ctx.fillRect(x + 4, y + 4, sw - 4, 2);
+        ctx.fillRect(x + 4, y + 4, 2, sh - 4);
+        // Chipped corner
+        if (rng.next() < 0.35) {
+          const cx = x + (rng.next() < 0.5 ? 4 : sw);
+          const cy = y + (rng.next() < 0.5 ? 4 : sh);
+          ctx.fillStyle = "rgba(20,18,15,0.55)";
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          for (let k = 0; k < 6; k++) ctx.lineTo(cx + (rng.next() - 0.5) * 26, cy + (rng.next() - 0.5) * 26);
+          ctx.fill();
+        }
+      }
+    }
+    // Fine grain over everything
+    for (let i = 0; i < 9000; i++) {
       const v = rng.next();
-      ctx.fillStyle = v < 0.5 ? `rgba(0,0,0,${v * 0.12})` : `rgba(255,255,255,${(v - 0.5) * 0.08})`;
-      ctx.fillRect(rng.next() * 512, rng.next() * 512, 1 + rng.next() * 3, 1 + rng.next() * 3);
+      ctx.fillStyle = v < 0.5 ? `rgba(0,0,0,${v * 0.1})` : `rgba(255,255,255,${(v - 0.5) * 0.06})`;
+      ctx.fillRect(rng.next() * S, rng.next() * S, 1 + rng.next() * 2, 1 + rng.next() * 2);
     }
-    for (let y = 0; y < 512; y += 64) {
-      ctx.fillStyle = "rgba(0,0,0,0.18)";
-      ctx.fillRect(0, y + (rng.next() - 0.5) * 2, 512, 2);
-    }
-    // Aggregate pits, a few hairline cracks
-    for (let i = 0; i < 1800; i++) {
-      ctx.fillStyle = `rgba(0,0,0,${0.15 + rng.next() * 0.35})`;
+    // A few pits only
+    for (let i = 0; i < 260; i++) {
+      ctx.fillStyle = `rgba(0,0,0,${0.2 + rng.next() * 0.3})`;
       ctx.beginPath();
-      ctx.arc(rng.next() * 512, rng.next() * 512, 0.5 + rng.next() * 1.3, 0, Math.PI * 2);
+      ctx.arc(rng.next() * S, rng.next() * S, 0.8 + rng.next() * 1.4, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (let c = 0; c < 3; c++) {
-      let x = rng.next() * 512;
-      let y = rng.next() * 512;
-      let a = rng.next() * Math.PI * 2;
-      ctx.strokeStyle = "rgba(0,0,0,0.4)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      for (let k = 0; k < 24; k++) {
-        a += (rng.next() - 0.5) * 0.9;
-        x += Math.cos(a) * 5;
-        y += Math.sin(a) * 5;
-        ctx.lineTo(x, y);
-      }
-      ctx.stroke();
+    // One hairline crack and some stains
+    let x = rng.next() * S;
+    let y = rng.next() * S;
+    let a = rng.next() * Math.PI * 2;
+    ctx.strokeStyle = "rgba(0,0,0,0.4)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 30; k++) {
+      a += (rng.next() - 0.5) * 0.8;
+      x += Math.cos(a) * 7;
+      y += Math.sin(a) * 7;
+      ctx.lineTo(x, y);
     }
-    for (let i = 0; i < 14; i++) {
-      const x = rng.next() * 512;
-      const y = rng.next() * 512;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 30 + rng.next() * 70);
+    ctx.stroke();
+    for (let i = 0; i < 10; i++) {
+      const sx = rng.next() * S;
+      const sy = rng.next() * S;
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 50 + rng.next() * 120);
       g.addColorStop(0, `rgba(30,28,22,${0.12 + rng.next() * 0.15})`);
       g.addColorStop(1, "rgba(30,28,22,0)");
       ctx.fillStyle = g;
-      ctx.fillRect(x - 100, y - 100, 200, 200);
+      ctx.fillRect(sx - 200, sy - 200, 400, 400);
     }
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
   return t;
 }
 
-/** Circular fade: opaque under the table, then a long smooth fall-off into the dark (no visible edge). */
-function haloTexture() {
+/** Darkness veil over the floor: clear around the crate, closing in very gradually. */
+function veilTexture() {
   const t = makeCanvasTexture(512, 512, (ctx) => {
     const g = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
-    // Smoothstep sampled finely, so the eye never catches a ring.
-    for (let i = 0; i <= 24; i++) {
-      const u = i / 24;
-      const x = Math.min(1, Math.max(0, (u - 0.12) / 0.88));
-      const v = 1 - x * x * (3 - 2 * x);
-      const c = Math.round(255 * v * v);
+    for (let i = 0; i <= 32; i++) {
+      const u = i / 32;
+      const x = Math.min(1, Math.max(0, (u - 0.1) / 0.85));
+      // Smootherstep: zero slope at both ends, so neither the start nor the end of the fade shows.
+      const v = x * x * x * (x * (x * 6 - 15) + 10);
+      const c = Math.round(255 * v);
       g.addColorStop(u, `rgb(${c},${c},${c})`);
     }
     ctx.fillStyle = g;
@@ -91,21 +127,30 @@ function haloTexture() {
 }
 
 const FLOOR_SIZE = 12;
+/** Same as the scene background, so the veiled floor melts into it exactly. */
+export const BUNKER_DARK = "#0f1112";
 
 function Floor() {
   const map = useMemo(() => {
-    const t = concreteTexture();
+    const t = slabTexture();
     t.repeat.set(9, 9);
     return t;
   }, []);
-  const halo = useMemo(haloTexture, []);
+  const veil = useMemo(veilTexture, []);
   return (
-    // The halo is the floor's own alpha: a round pool of floor around the crate, whatever the
-    // camera angle (unlike the fog, which follows the camera).
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]} receiveShadow>
-      <planeGeometry args={[FLOOR_SIZE, FLOOR_SIZE]} />
-      <meshStandardMaterial map={map} bumpMap={map} bumpScale={0.8} alphaMap={halo} transparent depthWrite={false} color="#6f6c64" roughness={0.9} />
-    </mesh>
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]} receiveShadow>
+        <planeGeometry args={[FLOOR_SIZE, FLOOR_SIZE]} />
+        <meshStandardMaterial map={map} bumpMap={map} bumpScale={0.6} color="#6f6c64" roughness={0.9} />
+      </mesh>
+      {/* A round pool of floor around the crate whatever the camera angle (the fog follows the
+          camera, this does not): a veil of the background colour, untouched by tone mapping so it
+          matches the background exactly, opaque at its square edge. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y + 0.003, 0]}>
+        <planeGeometry args={[FLOOR_SIZE + 0.2, FLOOR_SIZE + 0.2]} />
+        <meshBasicMaterial color={BUNKER_DARK} alphaMap={veil} transparent depthWrite={false} toneMapped={false} fog={false} />
+      </mesh>
+    </group>
   );
 }
 
