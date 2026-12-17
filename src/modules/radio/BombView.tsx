@@ -40,6 +40,25 @@ function grilleTexture() {
   });
 }
 
+/**
+ * Speaker fixing tab, along +x from just inside the ring to past the screw: two square corners at
+ * the inner end, a half-round outer end centred on the screw.
+ */
+function speakerTab() {
+  const r0 = SPEAKER_R - 0.002;
+  const rs = SPEAKER_R + 0.009;
+  const hw = 0.0055;
+  const s = new THREE.Shape();
+  s.moveTo(r0, -hw);
+  s.lineTo(rs, -hw);
+  s.absarc(rs, 0, hw, -Math.PI / 2, Math.PI / 2, false);
+  s.lineTo(r0, hw);
+  s.lineTo(r0, -hw);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.0008, bevelEnabled: true, bevelThickness: 0.0002, bevelSize: 0.0002, bevelSegments: 1, curveSegments: 16 });
+  g.translate(0, 0, 0.0002);
+  return g;
+}
+
 /** Signal meter face: cream card, arc scale 0-10, "SIGNAL". */
 function meterTexture() {
   return makeCanvasTexture(360, 144, (ctx) => {
@@ -311,6 +330,7 @@ function CallLamp({ calling }: { calling: boolean }) {
 export function RadioBombView({ state, onAction, active }: BombViewProps<RadioState, RadioAction>) {
   const call = state.calls[state.call]!;
   const grille = useMemo(grilleTexture, []);
+  const tabGeometry = useMemo(speakerTab, []);
   const stencil = useMemo(() => makeWornStencil("POSTE R-12", { width: 512, height: 96, color: "rgba(215,208,190,0.8)", seed: "radio" }), []);
   const delayLabel = useMemo(() => smallLabel("DÉLAI"), []);
   const seconds = secondsLeft(state);
@@ -335,6 +355,12 @@ export function RadioBombView({ state, onAction, active }: BombViewProps<RadioSt
           <torusGeometry args={[SPEAKER_R + 0.0015, 0.003, 12, 64]} />
           <Worn kind="brushed" color="#a9a69e" seed="radio-ring" metalness={0.9} roughness={0.3} />
         </mesh>
+        {/* Fixing tabs: straight end tucked under the ring, rounded end around each screw */}
+        {[0, 1, 2, 3].map((k) => (
+          <mesh key={`tab${k}`} geometry={tabGeometry} rotation={[0, 0, Math.PI / 4 + (k * Math.PI) / 2]} castShadow receiveShadow>
+            <Worn kind="brushed" color="#8f8c84" seed={`radio-tab${k}`} metalness={0.85} roughness={0.35} />
+          </mesh>
+        ))}
         {[0, 1, 2, 3].map((k) => {
           const a = Math.PI / 4 + (k * Math.PI) / 2;
           return <Screw key={k} position={[Math.cos(a) * (SPEAKER_R + 0.009), Math.sin(a) * (SPEAKER_R + 0.009), 0.001]} size={0.007} />;

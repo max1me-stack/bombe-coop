@@ -1,5 +1,4 @@
 import { useMemo, useRef } from "react";
-import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ease } from "../modules/view";
@@ -44,15 +43,58 @@ function windowShade() {
   if (!shadeTexture) {
     shadeTexture = makeCanvasTexture(8, 128, (ctx) => {
       const g = ctx.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0, "rgba(0,0,0,0.85)");
-      g.addColorStop(0.3, "rgba(0,0,0,0)");
-      g.addColorStop(0.7, "rgba(0,0,0,0)");
-      g.addColorStop(1, "rgba(0,0,0,0.85)");
+      g.addColorStop(0, "rgba(0,0,0,0.8)");
+      g.addColorStop(0.16, "rgba(0,0,0,0)");
+      g.addColorStop(0.84, "rgba(0,0,0,0)");
+      g.addColorStop(1, "rgba(0,0,0,0.8)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, 8, 128);
     });
   }
   return shadeTexture;
+}
+
+/** Rounded rectangle path (for the housing and its windows). */
+function roundedRect(x: number, y: number, w: number, h: number, r: number): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+/** Window glass: almost clear, with two soft diagonal reflections and a faint edge. */
+let glass: THREE.CanvasTexture | null = null;
+function glassTexture() {
+  if (!glass) {
+    glass = makeCanvasTexture(128, 256, (ctx) => {
+      ctx.fillStyle = "rgba(210,225,222,0.06)";
+      ctx.fillRect(0, 0, 128, 256);
+      const streak = (x0: number, width: number, a: number) => {
+        const g = ctx.createLinearGradient(x0, 0, x0 + width, 0);
+        g.addColorStop(0, "rgba(255,255,255,0)");
+        g.addColorStop(0.5, `rgba(255,255,255,${a})`);
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.save();
+        ctx.transform(1, 0, -0.45, 1, 0, 0);
+        ctx.fillStyle = g;
+        ctx.fillRect(x0, 0, width, 256);
+        ctx.restore();
+      };
+      streak(30, 34, 0.1);
+      streak(92, 14, 0.07);
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 124, 252);
+    });
+  }
+  return glass;
 }
 
 /** One drum: eases to its digit the short way round, like a real counter rolling over. */
@@ -109,6 +151,20 @@ export function Drums({ value, position, h = 0.016, label }: { value: string; po
   const outerW = winW + frame * 2;
   const outerH = winH + frameV * 2;
   const bezel = <Worn kind="metal" color="#2c2d2b" seed={`drums${position.join()}`} metalness={0.75} roughness={0.45} />;
+  const frameGeometry = useMemo(() => {
+    const bevel = Math.min(0.0012, frame * 0.3);
+    const ow = outerW - bevel * 2;
+    const oh = outerH - bevel * 2;
+    const shape = roundedRect(-ow / 2, -oh / 2, ow, oh, Math.min(0.003, oh * 0.2));
+    for (let i = 0; i < n; i++) {
+      const x = -winW / 2 + i * (w + gap);
+      // Windows a hair larger than the drums, drawn clockwise as holes.
+      shape.holes.push(roundedRect(x - bevel, -winH / 2 - bevel, w + bevel * 2, winH + bevel * 2, 0.0008));
+    }
+    const g = new THREE.ExtrudeGeometry(shape, { depth: D - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6 });
+    g.translate(0, 0, bevel);
+    return g;
+  }, [n, outerW, outerH, winW, winH, w, gap, D, frame]);
   return (
     <group position={position}>
       <mesh position={[0, 0, 0.0004]}>
@@ -118,34 +174,27 @@ export function Drums({ value, position, h = 0.016, label }: { value: string; po
       {Array.from(value).map((c, i) => (
         <Drum key={i} digit={Number(c) || 0} x={-winW / 2 + w / 2 + i * (w + gap)} r={r} w={w * 0.94} z={drumZ} />
       ))}
-      {/* Housing: four thick walls around the window, chamfered by rounded edges */}
-      {[
-        [0, (winH + frameV) / 2, outerW, frameV],
-        [0, -(winH + frameV) / 2, outerW, frameV],
-        [-(winW + frame) / 2, 0, frame, winH],
-        [(winW + frame) / 2, 0, frame, winH],
-      ].map(([x, y, bw, bh], i) => (
-        <RoundedBox key={i} args={[bw!, bh!, D]} radius={Math.min(0.0012, bh! / 3, bw! / 3)} smoothness={3} position={[x!, y!, D / 2]} castShadow receiveShadow>
-          {bezel}
-        </RoundedBox>
-      ))}
-      {/* Separators between drums, full depth */}
-      {Array.from({ length: n - 1 }, (_, i) => (
-        <mesh key={`s${i}`} position={[-winW / 2 + (i + 1) * (w + gap) - gap / 2, 0, D / 2 - 0.0004]}>
-          <boxGeometry args={[gap * 0.8, winH, D - 0.0008]} />
-          {bezel}
-        </mesh>
-      ))}
-      {/* Shadow of the lips on the drums */}
-      <mesh position={[0, 0, D - 0.0009]}>
-        <planeGeometry args={[winW, winH]} />
-        <meshBasicMaterial map={windowShade()} transparent depthWrite={false} />
+      {/* Housing: one cast block with a window per drum, edges bevelled */}
+      <mesh geometry={frameGeometry} castShadow receiveShadow>
+        {bezel}
       </mesh>
-      {/* Glass, flush with the housing */}
-      <mesh position={[0, 0, D - 0.0004]}>
-        <planeGeometry args={[winW, winH]} />
-        <meshPhysicalMaterial transparent opacity={0.1} roughness={0.05} metalness={0} clearcoat={1} color="#dfe8e6" depthWrite={false} />
-      </mesh>
+      {Array.from(value).map((_, i) => {
+        const x = -winW / 2 + w / 2 + i * (w + gap);
+        return (
+          <group key={`w${i}`} position={[x, 0, 0]}>
+            {/* Shadow of the window lips on the drum */}
+            <mesh position={[0, 0, D - 0.0009]}>
+              <planeGeometry args={[w, winH]} />
+              <meshBasicMaterial map={windowShade()} transparent depthWrite={false} />
+            </mesh>
+            {/* Glass with its reflections */}
+            <mesh position={[0, 0, D - 0.0003]}>
+              <planeGeometry args={[w, winH]} />
+              <meshStandardMaterial map={glassTexture()} transparent roughness={0.1} metalness={0} depthWrite={false} />
+            </mesh>
+          </group>
+        );
+      })}
       {label && (
         <mesh position={[0, -outerH / 2 - h * 0.36, 0.0003]}>
           <planeGeometry args={[outerW * 1.4, h * 0.5]} />

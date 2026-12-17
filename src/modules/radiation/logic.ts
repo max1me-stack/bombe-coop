@@ -110,7 +110,11 @@ export const radiationLogic: ModuleLogic<RadiationRules, RadiationState, Radiati
   },
 
   apply(state, action, ctx) {
-    if (action.type === "take") return { state: { ...state, held: state.held === action.bar ? null : action.bar }, result: "ok" };
+    // The rack is locked while the counter sleeps: rods can only be taken during an alert.
+    if (action.type === "take") {
+      if (!state.rising) return { state, result: "ok" };
+      return { state: { ...state, held: state.held === action.bar ? null : action.bar }, result: "ok" };
+    }
     if (action.type === "release" || state.held === null) return { state: { ...state, held: null }, result: "ok" };
     // Insert: the bar goes in and comes back to the rack whatever happens.
     const bar = state.bars[state.held]!;
@@ -130,5 +134,5 @@ export const radiationLogic: ModuleLogic<RadiationRules, RadiationState, Radiati
 
 function quiet(state: RadiationState): RadiationState {
   const next = Math.min(state.event + 1, state.events.length - 1);
-  return { ...state, rising: false, event: next, at: state.clock + state.events[next]!.waitMs };
+  return { ...state, rising: false, held: null, event: next, at: state.clock + state.events[next]!.waitMs };
 }

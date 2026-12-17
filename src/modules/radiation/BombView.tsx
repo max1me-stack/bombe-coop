@@ -165,30 +165,59 @@ function Gauge({ state }: { state: RadiationState }) {
 }
 
 /**
- * Absorber bar: a steel core with teeth along its right edge; a notch is a missing tooth.
- * Notch positions are read from the handle (top) down.
+ * Absorber rod, as in a reactor: a round lead-grey rod under a black grip with a pull ring.
+ * Along the rod, five sections read from the grip down: a groove (thin neck) is a notch "E",
+ * a full section is "P".
  */
+const ROD_R = 0.0042;
+const NECK_R = 0.0024;
 function BarBody({ pattern, seed }: { pattern: Pattern; seed: string }) {
-  // Light, satin steel so the outline of the teeth reads well against the dark plate.
-  const mat = <Worn kind="brushed" color="#c4c0b5" seed={seed} metalness={0.55} roughness={0.42} />;
+  const mat = <Worn kind="metal" color="#bdbab0" seed={seed} metalness={0.6} roughness={0.34} />;
   return (
     <group>
-      <mesh position={[-0.0025, 0, 0]} castShadow>
-        <boxGeometry args={[0.007, BAR_L, 0.006]} />
-        {mat}
-      </mesh>
-      {pattern.map((notched, k) =>
-        notched ? null : (
-          <mesh key={k} position={[0.0035, BAR_L / 2 - SEG * (k + 0.5), 0]} castShadow>
-            <boxGeometry args={[0.005, SEG * 1.002, 0.006]} />
+      {pattern.map((notched, k) => {
+        const y = BAR_L / 2 - SEG * (k + 0.5);
+        return notched ? (
+          <group key={k} position={[0, y, 0]}>
+            {/* Groove: full collars at both ends, a thin neck between */}
+            {[-1, 1].map((e) => (
+              <mesh key={e} position={[0, (e * SEG * 0.4) , 0]} castShadow>
+                <cylinderGeometry args={[ROD_R, ROD_R, SEG * 0.2, 28]} />
+                {mat}
+              </mesh>
+            ))}
+            <mesh castShadow>
+              <cylinderGeometry args={[NECK_R, NECK_R, SEG * 0.6, 24]} />
+              {mat}
+            </mesh>
+            {/* Bevelled shoulders of the groove */}
+            {[-1, 1].map((e) => (
+              <mesh key={`b${e}`} position={[0, e * SEG * 0.27, 0]} rotation={[e > 0 ? Math.PI : 0, 0, 0]}>
+                <cylinderGeometry args={[NECK_R, ROD_R, SEG * 0.06, 28]} />
+                {mat}
+              </mesh>
+            ))}
+          </group>
+        ) : (
+          <mesh key={k} position={[0, y, 0]} castShadow>
+            <cylinderGeometry args={[ROD_R, ROD_R, SEG * 1.002, 28]} />
             {mat}
           </mesh>
-        ),
-      )}
-      {/* Handle ring at the top */}
-      <mesh position={[0, BAR_L / 2 + 0.006, 0]}>
-        <torusGeometry args={[0.0045, 0.0014, 10, 24]} />
-        <Worn kind="metal" color="#55534d" seed={`${seed}h`} metalness={0.8} roughness={0.45} />
+        );
+      })}
+      {/* Rounded tip at the bottom */}
+      <mesh position={[0, -BAR_L / 2, 0]}>
+        <sphereGeometry args={[ROD_R, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+        {mat}
+      </mesh>
+      {/* Black knurled grip and pull ring */}
+      <mesh position={[0, BAR_L / 2 + 0.0045, 0]} castShadow>
+        <RCyl args={[0.0056, 0.0056, 0.009, 0.0015, 24]} />
+        <Worn kind="rubber" color="#1c1b19" seed={`${seed}g`} roughness={0.7} />
+      </mesh>
+      <mesh position={[0, BAR_L / 2 + 0.0118, 0]}>
+        <torusGeometry args={[0.0034, 0.0009, 10, 24]} />
+        <Worn kind="metal" color="#9d9a91" seed={`${seed}r`} metalness={0.85} roughness={0.35} />
       </mesh>
     </group>
   );
@@ -200,39 +229,46 @@ function RackBar({ i, pattern, held, hidden, active, onTake }: { i: number; patt
     if (!ref.current) return;
     const k = ease(12, dt);
     // In the hand: pulled up out of its socket and towards the player, slightly tilted.
-    ref.current.position.z += ((held ? 0.024 : 0.004) - ref.current.position.z) * k;
+    ref.current.position.z += ((held ? 0.024 : 0.006) - ref.current.position.z) * k;
     ref.current.position.y += ((held ? BAR_Y + 0.016 : BAR_Y) - ref.current.position.y) * k;
     ref.current.rotation.z += ((held ? -0.14 : 0) - ref.current.rotation.z) * k;
   });
   return (
-    <group ref={ref} position={[barX(i), BAR_Y, 0.004]} visible={!hidden} onClick={onPart(active, onTake)} {...hoverProps(active)}>
+    <group ref={ref} position={[barX(i), BAR_Y, 0.006]} visible={!hidden} onClick={onPart(active, onTake)} {...hoverProps(active)}>
       <BarBody pattern={pattern} seed={`rad-bar${i}`} />
     </group>
   );
 }
 
 /**
- * Bar flying from the rack to the sleeve: it swings round to point into the socket, then plunges in
- * (the sleeve and the plate hide what has gone in). Then it is back on the rack.
+ * Rod going into the sleeve: it flies over, swings round to point into the socket and plunges in,
+ * grip left sticking out. The right rod stays there while the needle falls back, then returns to
+ * the rack; a wrong one is pulled straight back out.
  */
-function InsertingBar({ from, pattern, onDone }: { from: number; pattern: Pattern; onDone(): void }) {
+function InsertingBar({ from, pattern, accepted, onDone }: { from: number; pattern: Pattern; accepted(): boolean; onDone(): void }) {
   const ref = useRef<THREE.Group>(null);
   const t = useRef(0);
+  const ok = useRef<boolean | null>(null);
   const done = useRef(false);
   useFrame((_, dt) => {
     if (!ref.current) return;
     t.current += Math.min(dt, 1 / 30);
-    const fly = Math.min(1, t.current / 0.3);
+    const T = t.current;
+    const fly = Math.min(1, T / 0.3);
     const s = fly * fly * (3 - 2 * fly);
-    const sink = Math.max(0, Math.min(1, (t.current - 0.32) / 0.32));
-    const socketZ = 0.0185 + BAR_L / 2 + 0.004;
+    if (T > 0.3 && ok.current === null) ok.current = accepted();
+    const hold = ok.current ? 2.6 : 0.75;
+    const inT = Math.max(0, Math.min(1, (T - 0.32) / 0.3));
+    const outT = Math.max(0, Math.min(1, (T - hold) / 0.25));
+    const sink = inT * (1 - outT);
+    const socketZ = 0.0185 + BAR_L / 2 + 0.002;
     ref.current.position.set(
       barX(from) + (SLOT[0] - barX(from)) * s,
-      BAR_Y + (SLOT[1] - BAR_Y) * s,
-      0.024 + (socketZ - 0.024) * s - sink * (BAR_L + 0.004),
+      BAR_Y + (SLOT[1] + 0.002 - BAR_Y) * s,
+      0.024 + (socketZ - 0.024) * s - sink * BAR_L,
     );
     ref.current.rotation.x = (Math.PI / 2) * s;
-    if (t.current > 0.7 && !done.current) {
+    if (T > hold + 0.3 && !done.current) {
       done.current = true;
       onDone();
     }
@@ -240,6 +276,41 @@ function InsertingBar({ from, pattern, onDone }: { from: number; pattern: Patter
   return (
     <group ref={ref}>
       <BarBody pattern={pattern} seed={`rad-bar${from}`} />
+    </group>
+  );
+}
+
+/** Lock bar across the grips: down while the counter sleeps, lifted when the needle starts climbing. */
+function RackLock({ open }: { open: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    playToggle();
+  }, [open]);
+  useFrame((_, dt) => {
+    if (!ref.current) return;
+    const target = open ? 0.013 : 0;
+    ref.current.position.y += (target - ref.current.position.y) * ease(10, dt);
+  });
+  const y = BAR_Y + BAR_L / 2 + 0.0045;
+  return (
+    <group>
+      {/* Two guide posts */}
+      {[-1, 1].map((k) => (
+        <mesh key={k} position={[-0.0545 + k * 0.047, y + 0.004, 0.006]} castShadow>
+          <boxGeometry args={[0.004, 0.026, 0.006]} />
+          <Worn kind="metal" color="#3a3b36" seed={`rad-post${k}`} metalness={0.7} roughness={0.5} />
+        </mesh>
+      ))}
+      <group ref={ref}>
+        <RoundedBox args={[0.094, 0.005, 0.004]} radius={0.0015} smoothness={3} position={[-0.0545, y, 0.0135]} castShadow>
+          <Worn kind="metal" color="#8c897f" seed="rad-lock" metalness={0.8} roughness={0.38} />
+        </RoundedBox>
+      </group>
     </group>
   );
 }
@@ -260,26 +331,31 @@ export function RadiationBombView({ state, onAction, active }: BombViewProps<Rad
   const slotLabel = useMemo(() => label("INSÉRER"), []);
   const stencil = useMemo(() => makeWornStencil("ABSORPTION", { width: 512, height: 96, color: "rgba(215,208,190,0.75)", seed: "rad" }), []);
   const [inserting, setInserting] = useState<number | null>(null);
+  const latest = useRef(state);
+  latest.current = state;
 
-  // A bar in the hand goes back to the rack when the camera leaves the module.
+  // A rod in the hand goes back to the rack when the camera leaves the module or the alert ends.
   useEffect(() => {
-    if (!active && state.held !== null) onAction({ type: "release" });
-  }, [active, state.held, onAction]);
+    if ((!active || !state.rising) && state.held !== null) onAction({ type: "release" });
+  }, [active, state.rising, state.held, onAction]);
 
   const code = state.rising ? String(currentCode(state)) : "00";
+  const canTake = active && state.rising && inserting === null;
+  const rackY = BAR_Y - BAR_L / 2 - 0.002;
 
   return (
     <group>
       <Gauge state={state} />
 
-      {/* Rack: a rail with four sockets, numbers stamped below */}
-      <RoundedBox args={[0.1, 0.012, 0.008]} radius={0.002} smoothness={3} position={[-0.055, BAR_Y - BAR_L / 2 - 0.004, 0.004]} castShadow>
+      {/* Rack: a block with four round sockets, numbers stamped on its front */}
+      <RoundedBox args={[0.1, 0.014, 0.012]} radius={0.002} smoothness={3} position={[-0.0545, rackY, 0.006]} castShadow>
         <Worn kind="metal" color="#3a3b36" seed="rad-rack" metalness={0.7} roughness={0.5} />
       </RoundedBox>
-      <mesh position={[-0.055, BAR_Y - BAR_L / 2 - 0.004, 0.0082]}>
+      <mesh position={[-0.0545, rackY - 0.0005, 0.0122]}>
         <planeGeometry args={[0.1, 0.0125]} />
         <meshStandardMaterial map={rackLabel} transparent roughness={0.8} polygonOffset polygonOffsetFactor={-2} />
       </mesh>
+      <RackLock open={state.rising} />
       {state.bars.map((p, i) => (
         <RackBar
           key={i}
@@ -287,18 +363,20 @@ export function RadiationBombView({ state, onAction, active }: BombViewProps<Rad
           pattern={p}
           held={state.held === i}
           hidden={inserting === i}
-          active={active && inserting === null}
+          active={canTake}
           onTake={() => {
             playToggle();
             onAction({ type: "take", bar: i });
           }}
         />
       ))}
-      {inserting !== null && <InsertingBar from={inserting} pattern={state.bars[inserting]!} onDone={() => setInserting(null)} />}
+      {inserting !== null && (
+        <InsertingBar from={inserting} pattern={state.bars[inserting]!} accepted={() => !latest.current.rising} onDone={() => setInserting(null)} />
+      )}
 
       <Drums value={code} position={[COUNTER[0], COUNTER[1], 0]} h={0.018} label={isoLabel} />
 
-      {/* Insertion sleeve: a block with a slit on top */}
+      {/* Insertion sleeve: a block with a round socket facing the player */}
       <group
         position={[SLOT[0], SLOT[1], 0]}
         onClick={onPart(active && inserting === null, () => {
@@ -312,30 +390,22 @@ export function RadiationBombView({ state, onAction, active }: BombViewProps<Rad
         <RoundedBox args={[0.06, 0.024, 0.018]} radius={0.003} smoothness={3} position={[0, 0, 0.009]} castShadow>
           <Worn kind="metal" color="#3d3e38" seed="rad-sleeve" metalness={0.7} roughness={0.45} />
         </RoundedBox>
-        {/* Socket facing the player, with a bright steel lip */}
-        <mesh position={[0, 0.004, 0.0183]}>
-          <planeGeometry args={[0.016, 0.009]} />
+        <mesh position={[0, 0.002, 0.0182]}>
+          <circleGeometry args={[ROD_R + 0.0008, 28]} />
           <meshStandardMaterial color="#030303" roughness={1} />
         </mesh>
-        {[
-          [0, 0.0095, 0.018, 0.0012],
-          [0, -0.0015, 0.018, 0.0012],
-          [-0.0084, 0.004, 0.0012, 0.0098],
-          [0.0084, 0.004, 0.0012, 0.0098],
-        ].map(([x, y, w, h], i) => (
-          <mesh key={i} position={[x!, y!, 0.0186]}>
-            <boxGeometry args={[w!, h!, 0.0008]} />
-            <meshStandardMaterial color="#a19e95" metalness={0.8} roughness={0.35} />
-          </mesh>
-        ))}
-        <mesh position={[0, -0.0065, 0.0182]}>
-          <planeGeometry args={[0.05, 0.009]} />
+        <mesh position={[0, 0.002, 0.0184]}>
+          <torusGeometry args={[ROD_R + 0.0016, 0.0009, 10, 32]} />
+          <meshStandardMaterial color="#a19e95" metalness={0.8} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, -0.0075, 0.0182]}>
+          <planeGeometry args={[0.05, 0.008]} />
           <meshStandardMaterial map={slotLabel} transparent roughness={0.8} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
-        <Screw position={[-0.024, 0.004, 0.018]} size={0.006} />
-        <Screw position={[0.024, 0.004, 0.018]} size={0.006} />
+        <Screw position={[-0.022, 0.002, 0.018]} size={0.006} />
+        <Screw position={[0.022, 0.002, 0.018]} size={0.006} />
       </group>
-      <mesh position={[SLOT[0], -0.108, 0.0004]}>
+      <mesh position={[SLOT[0], SLOT[1] - 0.0225, 0.0004]}>
         <planeGeometry args={[0.06, 0.0115]} />
         <meshStandardMaterial map={stencil} transparent roughness={0.8} polygonOffset polygonOffsetFactor={-2} />
       </mesh>

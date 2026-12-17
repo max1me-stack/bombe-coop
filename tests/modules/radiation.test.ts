@@ -88,3 +88,11 @@ describe("radiation", () => {
     }
   });
 });
+
+describe("radiation rack lock", () => {
+  it("rods cannot be taken while the counter sleeps", () => {
+    for (const { ctx, state } of all.slice(0, 20)) {
+      expect(radiationLogic.apply(state, { type: "take", bar: 1 }, ctx).state.held).toBeNull();
+    }
+  });
+});

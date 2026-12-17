@@ -336,7 +336,7 @@ export function RadioSchematic({ n }: { n: string }) {
 
 export function RadiationSchematic({ n }: { n: string }) {
   return (
-    <Figure n={n} caption="Compteur de radiation, vue de face" legend="A cadran RAYONNEMENT (zone hachurée 80-100) · B compteur ISOTOPE · C râtelier, barres 1 à 4 · D fourreau INSÉRER">
+    <Figure n={n} caption="Compteur de radiation, vue de face" legend="A cadran RAYONNEMENT (zone hachurée 80-100) · B compteur ISOTOPE · C râtelier : verrou, barres d’absorption, numéros 1 à 4 · D fourreau INSÉRER">
       <Plate>
         <rect x="80" y="20" width="150" height="70" />
         <path d="M110 80 A48 48 0 0 1 200 80" />
@@ -344,19 +344,22 @@ export function RadiationSchematic({ n }: { n: string }) {
         <path d="M155 84 L130 52" />
         <rect x="192" y="102" width="40" height="18" />
         <Label x={212} y={115}>47</Label>
+        <path d="M84 110 H168" strokeWidth="2.2" />
         {Array.from({ length: 4 }, (_, i) => {
-          const x = 88 + i * 20;
+          const x = 92 + i * 20;
           return (
             <g key={i}>
-              <circle cx={x + 4} cy={104} r="3" />
-              <path d={`M${x} 108 V170 H${x + 8} V108 Z`} />
-              <path d={`M${x + 8} 112 H${x + 11} V${130 + i * 6} H${x + 8}`} />
-              <Label x={x + 4} y={182}>{i + 1}</Label>
+              <circle cx={x} cy={100} r="2.5" />
+              <rect x={x - 4} y={103} width="8" height="7" rx="1.5" />
+              <path d={`M${x - 3} 110 V166 M${x + 3} 110 V166`} />
+              <path d={`M${x - 3} ${122 + i * 7} L${x - 1.5} ${124 + i * 7} V${129 + i * 7} L${x - 3} ${131 + i * 7} M${x + 3} ${122 + i * 7} L${x + 1.5} ${124 + i * 7} V${129 + i * 7} L${x + 3} ${131 + i * 7}`} strokeWidth="0.9" />
             </g>
           );
         })}
+        <rect x="84" y="164" width="84" height="12" rx="2" />
+        {Array.from({ length: 4 }, (_, i) => <Label key={i} x={92 + i * 20} y={173}>{i + 1}</Label>)}
         <rect x="190" y="140" width="46" height="22" rx="3" />
-        <path d="M205 140 H221" strokeWidth="2.5" />
+        <circle cx="213" cy="149" r="4" strokeWidth="1.8" />
       </Plate>
       <Callout x1={100} y1={30} x2={30} y2={30} l="A" />
       <Callout x1={232} y1={110} x2={290} y2={100} l="B" />
