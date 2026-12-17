@@ -8,9 +8,10 @@ describe("bunker lamp", () => {
       expect(f.length).toBeGreaterThanOrEqual(2);
       expect(f.length).toBeLessThanOrEqual(3);
       f.forEach((x, k) => {
-        expect(x.at).toBeGreaterThanOrEqual(40);
+        expect(x.at).toBeGreaterThanOrEqual(35);
         expect(x.at + x.len).toBeLessThan(300);
-        if (k > 0) expect(x.at - f[k - 1]!.at).toBeGreaterThan(20);
+        expect(x.len).toBeLessThan(2.5);
+        if (k > 0) expect(x.at - f[k - 1]!.at).toBeGreaterThanOrEqual(30);
       });
     }
   });

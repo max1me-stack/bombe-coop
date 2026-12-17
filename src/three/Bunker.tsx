@@ -4,89 +4,108 @@ import * as THREE from "three";
 import { Rng } from "../core/rng";
 import { playLampBuzz } from "../audio/sfx";
 import { CRATE } from "./layout";
-import { makeCanvasTexture, makeWornStencil } from "./textures";
+import { makeCanvasTexture } from "./textures";
 import { Worn } from "./wear";
 
 /**
- * The bunker around the crate, kept light on purpose: one inside-out box for the room, one table,
- * a few flat props, all sharing two small procedural textures. Nothing here casts a shadow except
- * the table (on the floor), and the fog swallows the walls, so the crate stays the brightest thing.
+ * The bunker around the crate, kept light on purpose: no walls, only a concrete floor that sinks
+ * into the dark (the fog does the fading), a steel table and a hanging lamp. One procedural texture
+ * pair for the floor, no extra shadow-casting light: the crate stays the brightest thing on screen.
  */
 
 const TABLE_TOP = -CRATE.h / 2;
 const FLOOR_Y = TABLE_TOP - 0.76;
-const ROOM = { w: 6.6, h: 3.4, d: 6.6 };
-export const LAMP_POSITION: [number, number, number] = [1.2, 2.4, 1.6];
+/** Key light (unchanged from before the bunker: it lights the modules' faces). */
+const KEY_POSITION: [number, number, number] = [1.2, 2.4, 1.6];
+/** Hanging lamp above the table, a little behind the crate so it never hides a module. */
+const LAMP: [number, number, number] = [-0.08, 0.92, -0.2];
 
-/** Poured concrete: grey grain, shuttering lines, damp stains low down. */
-function concreteTexture() {
-  const rng = new Rng("bunker-concrete");
-  const t = makeCanvasTexture(512, 512, (ctx) => {
-    ctx.fillStyle = "#5d5b55";
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 5000; i++) {
-      const v = rng.next();
-      ctx.fillStyle = v < 0.5 ? `rgba(0,0,0,${v * 0.12})` : `rgba(255,255,255,${(v - 0.5) * 0.08})`;
-      ctx.fillRect(rng.next() * 512, rng.next() * 512, 1 + rng.next() * 3, 1 + rng.next() * 3);
+/** Poured concrete floor: aggregate grain, trowel marks, cracks, oil stains, one expansion joint. */
+function floorTextures() {
+  const S = 1024;
+  const rng = new Rng("bunker-floor");
+  const height = document.createElement("canvas");
+  height.width = height.height = S;
+  const h = height.getContext("2d")!;
+  h.fillStyle = "#808080";
+  h.fillRect(0, 0, S, S);
+  // Aggregate: small pits and bumps
+  for (let i = 0; i < 26000; i++) {
+    const v = rng.next();
+    h.fillStyle = v < 0.5 ? `rgba(0,0,0,${0.08 + v * 0.3})` : `rgba(255,255,255,${(v - 0.5) * 0.25})`;
+    const r = 0.6 + rng.next() * 1.8;
+    h.beginPath();
+    h.arc(rng.next() * S, rng.next() * S, r, 0, Math.PI * 2);
+    h.fill();
+  }
+  // Trowel sweeps
+  for (let i = 0; i < 40; i++) {
+    h.strokeStyle = `rgba(255,255,255,${0.02 + rng.next() * 0.04})`;
+    h.lineWidth = 20 + rng.next() * 60;
+    h.beginPath();
+    const x = rng.next() * S;
+    const y = rng.next() * S;
+    h.arc(x, y, 120 + rng.next() * 200, rng.next() * 6, rng.next() * 6 + 1.2);
+    h.stroke();
+  }
+  // Cracks
+  for (let c = 0; c < 5; c++) {
+    let x = rng.next() * S;
+    let y = rng.next() * S;
+    let a = rng.next() * Math.PI * 2;
+    h.strokeStyle = "rgba(0,0,0,0.55)";
+    h.lineWidth = 1.4;
+    h.beginPath();
+    h.moveTo(x, y);
+    for (let k = 0; k < 40; k++) {
+      a += (rng.next() - 0.5) * 0.9;
+      x += Math.cos(a) * 7;
+      y += Math.sin(a) * 7;
+      h.lineTo(x, y);
     }
-    // Shuttering board joints
-    for (let y = 0; y < 512; y += 64) {
-      ctx.fillStyle = "rgba(0,0,0,0.18)";
-      ctx.fillRect(0, y + (rng.next() - 0.5) * 2, 512, 2);
-    }
-    for (let i = 0; i < 14; i++) {
-      const x = rng.next() * 512;
-      const y = rng.next() * 512;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 30 + rng.next() * 70);
-      g.addColorStop(0, `rgba(30,28,22,${0.12 + rng.next() * 0.15})`);
-      g.addColorStop(1, "rgba(30,28,22,0)");
+    h.stroke();
+  }
+  // Expansion joint across the tile
+  h.fillStyle = "rgba(0,0,0,0.7)";
+  h.fillRect(0, S / 2 - 3, S, 6);
+
+  const map = makeCanvasTexture(S, S, (ctx) => {
+    ctx.fillStyle = "#6a675f";
+    ctx.fillRect(0, 0, S, S);
+    // Colour follows the relief, softened
+    ctx.globalAlpha = 0.55;
+    ctx.globalCompositeOperation = "overlay";
+    ctx.drawImage(height, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    // Oil and damp stains
+    for (let i = 0; i < 18; i++) {
+      const x = rng.next() * S;
+      const y = rng.next() * S;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 40 + rng.next() * 150);
+      g.addColorStop(0, `rgba(25,22,18,${0.15 + rng.next() * 0.25})`);
+      g.addColorStop(1, "rgba(25,22,18,0)");
       ctx.fillStyle = g;
-      ctx.fillRect(x - 100, y - 100, 200, 200);
+      ctx.fillRect(x - 200, y - 200, 400, 400);
     }
   });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+  const bump = new THREE.CanvasTexture(height);
+  for (const t of [map, bump]) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(7, 7);
+    t.anisotropy = 8;
+  }
+  bump.colorSpace = THREE.NoColorSpace;
+  return { map, bump };
 }
 
-function Room() {
-  const walls = useMemo(() => {
-    const t = concreteTexture();
-    t.repeat.set(4, 2);
-    return t;
-  }, []);
-  const floor = useMemo(() => {
-    const t = concreteTexture();
-    t.repeat.set(5, 5);
-    return t;
-  }, []);
-  const sign = useMemo(() => makeWornStencil("ABRI 4 — SECTION D", { width: 1024, height: 160, color: "rgba(205,196,170,0.7)", seed: "abri" }), []);
-  const cy = FLOOR_Y + ROOM.h / 2;
+function Floor() {
+  const { map, bump } = useMemo(floorTextures, []);
   return (
-    <group>
-      {/* Walls and ceiling: one box seen from inside */}
-      <mesh position={[0, cy, 0]}>
-        <boxGeometry args={[ROOM.w, ROOM.h, ROOM.d]} />
-        <meshStandardMaterial map={walls} color="#8a877e" roughness={0.95} side={THREE.BackSide} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y + 0.001, 0]} receiveShadow>
-        <planeGeometry args={[ROOM.w, ROOM.d]} />
-        <meshStandardMaterial map={floor} color="#6f6c64" roughness={0.9} />
-      </mesh>
-      {/* Stencilled sign and a conduit along the back wall */}
-      <mesh position={[-0.6, FLOOR_Y + 2.1, -ROOM.d / 2 + 0.01]}>
-        <planeGeometry args={[1.6, 0.25]} />
-        <meshStandardMaterial map={sign} transparent roughness={0.9} />
-      </mesh>
-      <mesh position={[0, FLOOR_Y + 2.55, -ROOM.d / 2 + 0.06]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.03, 0.03, ROOM.w, 10]} />
-        <Worn kind="metal" color="#4a4d47" seed="conduit" metalness={0.6} roughness={0.55} />
-      </mesh>
-      {/* Lamp cable from the ceiling */}
-      <mesh position={[LAMP_POSITION[0], (LAMP_POSITION[1] + FLOOR_Y + ROOM.h) / 2 + 0.1, LAMP_POSITION[2]]}>
-        <cylinderGeometry args={[0.004, 0.004, FLOOR_Y + ROOM.h - LAMP_POSITION[1], 6]} />
-        <meshStandardMaterial color="#111" roughness={0.8} />
-      </mesh>
-    </group>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]} receiveShadow>
+      <planeGeometry args={[14, 14]} />
+      <meshStandardMaterial map={map} bumpMap={bump} bumpScale={1.2} roughness={0.92} metalness={0} />
+    </mesh>
   );
 }
 
@@ -111,28 +130,62 @@ function Table() {
   );
 }
 
-/** When the lamp flickers (seconds since the scene appeared): 2 or 3 times, spread over the game. */
-export function lampFlickers(seed: string, durationS: number): Array<{ at: number; len: number }> {
-  const rng = new Rng(`lamp:${seed}`);
-  const n = rng.int(2, 3);
-  const from = 40;
-  const to = Math.max(from + 30, durationS - 25);
-  const span = (to - from) / n;
-  // One per stretch of the game, never two close together.
-  return Array.from({ length: n }, (_, i) => ({ at: from + span * i + rng.next() * span * 0.7, len: 0.5 + rng.next() * 0.5 }));
+export interface Flicker {
+  at: number;
+  /** Light level per step (1 = full) and how long each step lasts, in seconds. */
+  steps: Array<{ k: number; s: number }>;
+  len: number;
 }
 
 /**
- * Enamel lamp hanging above the table: the scene's key light. It buzzes and flickers two or three
- * times per game, at moments drawn from the game code (same moments for both players' screens).
+ * When and how the lamp flickers (seconds since the scene appeared): 2 or 3 times per game, at
+ * random moments at least 30 s apart, each one a different stutter of dips and short blackouts.
  */
-function Lamp({ seed, durationS }: { seed: string; durationS: number }) {
-  const light = useRef<THREE.SpotLight>(null);
+export function lampFlickers(seed: string, durationS: number): Flicker[] {
+  const rng = new Rng(`lamp:${seed}`);
+  const n = rng.int(2, 3);
+  const from = 35;
+  const to = Math.max(from + 70, durationS - 20);
+  let times: number[] = [];
+  for (let attempt = 0; attempt < 50; attempt++) {
+    times = Array.from({ length: n }, () => from + rng.next() * (to - from)).sort((a, b) => a - b);
+    if (times.every((t, i) => i === 0 || t - times[i - 1]! >= 30)) break;
+  }
+  return times.map((at) => {
+    const steps: Flicker["steps"] = [];
+    const count = rng.int(3, 9);
+    for (let i = 0; i < count; i++) {
+      const r = rng.next();
+      // Dip, near blackout, or a long drop now and then; full light between them.
+      const k = r < 0.2 ? 0.02 : r < 0.75 ? 0.15 + rng.next() * 0.35 : 0.6;
+      steps.push({ k, s: (r < 0.1 ? 0.25 : 0.03) + rng.next() * 0.14 });
+      if (i < count - 1) steps.push({ k: 1, s: 0.02 + rng.next() * 0.12 });
+    }
+    return { at, steps, len: steps.reduce((sum, x) => sum + x.s, 0) };
+  });
+}
+
+function levelAt(f: Flicker, u: number): number {
+  for (const st of f.steps) {
+    if (u < st.s) return st.k;
+    u -= st.s;
+  }
+  return 1;
+}
+
+/**
+ * Lighting: the key spotlight (shadows, module faces) and the hanging enamel lamp over the table,
+ * seen from afar. Both stutter together two or three times per game, at moments drawn from the
+ * game code (the same for both players).
+ */
+function Lamps({ seed, durationS }: { seed: string; durationS: number }) {
+  const key = useRef<THREE.SpotLight>(null);
+  const glow = useRef<THREE.PointLight>(null);
   const bulb = useRef<THREE.MeshStandardMaterial>(null);
-  const shade = useRef<THREE.Group>(null);
-  const flickers = useMemo(() => lampFlickers(seed, durationS).map((f, i) => ({ ...f, pattern: new Rng(`${seed}:f${i}`) })), [seed, durationS]);
+  const flickers = useMemo(() => lampFlickers(seed, durationS), [seed, durationS]);
   const played = useRef(new Set<number>());
-  const base = 28;
+  const KEY = 28;
+  const GLOW = 0.9;
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     let k = 1;
@@ -143,28 +196,21 @@ function Lamp({ seed, durationS }: { seed: string; durationS: number }) {
         played.current.add(i);
         playLampBuzz(f.len);
       }
-      // Fast irregular dips, deterministic per frame bucket.
-      const bucket = Math.floor(u * 22);
-      const r = new Rng(`${f.pattern.seed}:${bucket}`).next();
-      k = r < 0.45 ? 0.08 + r * 0.4 : 1;
+      k = levelAt(f, u);
     });
-    if (light.current) light.current.intensity = base * k;
-    if (bulb.current) bulb.current.emissiveIntensity = 3 * k;
+    if (key.current) key.current.intensity = KEY * k;
+    if (glow.current) glow.current.intensity = GLOW * k;
+    if (bulb.current) bulb.current.emissiveIntensity = 4 * k;
   });
-  const look = useMemo(() => {
-    const o = new THREE.Object3D();
-    o.position.set(...LAMP_POSITION);
-    o.lookAt(0, 0, 0);
-    return o.quaternion.clone();
-  }, []);
+  const cable = 3;
   return (
     <group>
       <spotLight
-        ref={light}
-        position={LAMP_POSITION}
+        ref={key}
+        position={KEY_POSITION}
         angle={0.55}
         penumbra={0.6}
-        intensity={base}
+        intensity={KEY}
         color="#ffdcae"
         castShadow
         shadow-mapSize={[2048, 2048]}
@@ -173,16 +219,36 @@ function Lamp({ seed, durationS }: { seed: string; durationS: number }) {
         shadow-camera-near={1}
         shadow-camera-far={6}
       />
-      <group ref={shade} position={LAMP_POSITION} quaternion={look}>
-        {/* After lookAt the group's +z points at the crate: the wide end of the shade faces it */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0.04]}>
-          <cylinderGeometry args={[0.05, 0.17, 0.12, 24, 1, true]} />
-          <meshStandardMaterial color="#2f3a2c" side={THREE.DoubleSide} roughness={0.5} metalness={0.3} />
+      <group position={LAMP}>
+        {/* Cable up into the dark */}
+        <mesh position={[0, 0.06 + cable / 2, 0]}>
+          <cylinderGeometry args={[0.0035, 0.0035, cable, 6]} />
+          <meshStandardMaterial color="#141414" roughness={0.7} />
         </mesh>
-        <mesh position={[0, 0, 0.03]}>
-          <sphereGeometry args={[0.035, 16, 12]} />
-          <meshStandardMaterial ref={bulb} color="#fff2d0" emissive="#ffd9a0" emissiveIntensity={3} />
+        {/* Bakelite socket */}
+        <mesh position={[0, 0.04, 0]}>
+          <cylinderGeometry args={[0.018, 0.022, 0.05, 16]} />
+          <meshStandardMaterial color="#1b1a18" roughness={0.45} />
         </mesh>
+        {/* Enamel shade: dark green outside, white inside, rolled rim */}
+        <mesh position={[0, -0.02, 0]}>
+          <cylinderGeometry args={[0.03, 0.15, 0.1, 32, 1, true]} />
+          <meshStandardMaterial color="#2c3a2a" roughness={0.35} metalness={0.15} side={THREE.FrontSide} />
+        </mesh>
+        <mesh position={[0, -0.02, 0]}>
+          <cylinderGeometry args={[0.029, 0.149, 0.1, 32, 1, true]} />
+          <meshStandardMaterial color="#e9e4d6" roughness={0.4} side={THREE.BackSide} emissive="#ffe2b0" emissiveIntensity={0.15} />
+        </mesh>
+        <mesh position={[0, -0.07, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.15, 0.004, 8, 40]} />
+          <meshStandardMaterial color="#2c3a2a" roughness={0.35} metalness={0.15} />
+        </mesh>
+        <mesh position={[0, -0.04, 0]}>
+          <sphereGeometry args={[0.026, 16, 12]} />
+          <meshStandardMaterial ref={bulb} color="#fff4dc" emissive="#ffd9a0" emissiveIntensity={4} toneMapped={false} />
+        </mesh>
+        {/* Warm pool of light on the lid and the table, no shadow (cheap) */}
+        <pointLight ref={glow} position={[0, -0.06, 0]} intensity={GLOW} distance={2.2} decay={2} color="#ffd29a" />
       </group>
     </group>
   );
@@ -191,9 +257,9 @@ function Lamp({ seed, durationS }: { seed: string; durationS: number }) {
 export function Bunker({ seed, durationS }: { seed: string; durationS: number }) {
   return (
     <group>
-      <Room />
+      <Floor />
       <Table />
-      <Lamp seed={seed} durationS={durationS} />
+      <Lamps seed={seed} durationS={durationS} />
     </group>
   );
 }
