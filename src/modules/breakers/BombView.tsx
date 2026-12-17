@@ -31,8 +31,9 @@ function meterTexture() {
     ctx.arc(c, c, 160, toCanvas(METER_MAX), toCanvas(OVERLOAD_AMPS), true);
     ctx.closePath();
     ctx.clip();
-    ctx.strokeStyle = "#222";
-    ctx.lineWidth = 5;
+    // Red stripes: a forbidden zone (the hatching alone already says so, the red insists).
+    ctx.strokeStyle = "#b3261e";
+    ctx.lineWidth = 6;
     for (let x = -512; x < 1024; x += 18) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
