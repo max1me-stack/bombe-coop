@@ -182,8 +182,12 @@ function SlotView({ slot, props }: { slot: Slot; props: CrateProps }) {
   };
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     if (!firstHitIsMine(e)) return;
+    // Zoomed in: the module's own parts handle their clicks. A click that reached the slot through
+    // a part without a handler (e.g. the patch board's invisible pointer catcher, in front of the
+    // jacks) must go on to the next part under the pointer, so it is not stopped here.
+    if (active) return;
     e.stopPropagation();
-    if (!selectable || active || e.delta > 4) return; // ignore drags (rotating the crate)
+    if (!selectable || e.delta > 4) return; // ignore drags (rotating the crate)
     props.onSelectSlot(slot);
   };
 
