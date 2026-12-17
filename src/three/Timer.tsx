@@ -211,12 +211,11 @@ export function Timer({ timeText, strikes, maxStrikes }: { timeText: string; str
           <Worn kind="metal" color="#26282a" seed={`timerframe${i}`} roughness={0.55} />
         </RoundedBox>
       ))}
-      {/* Inside of the box: matt black, lit by the tubes */}
+      {/* Inside of the box: matt black, faint glow of the tubes (no light: it would leak onto the panel outside) */}
       <mesh position={[0, y, 0.0106]}>
         <planeGeometry args={[w - t * 2, h - t * 2]} />
-        <meshStandardMaterial color="#0d0c0b" roughness={0.95} />
+        <meshStandardMaterial color="#0d0c0b" roughness={0.95} emissive="#ff8a2a" emissiveIntensity={0.05} />
       </mesh>
-      <pointLight color="#ff8a2a" intensity={0.12} distance={0.16} decay={2} position={[0, y, 0.03]} />
       {/* Readout set 1 cm back inside the box */}
       <mesh position={[0, y, 0.02]}>
         <planeGeometry args={[w - t * 2 - 0.012, h - t * 2 - 0.012]} />

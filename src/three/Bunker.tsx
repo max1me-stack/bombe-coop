@@ -178,7 +178,7 @@ export const BUNKER_DARK = "#0f1112";
 function Floor() {
   const map = useMemo(() => {
     const t = slabTexture();
-    t.repeat.set(7, 7);
+    t.repeat.set(7.3, 7.3);
     return t;
   }, []);
   const veil = useMemo(veilTexture, []);
@@ -199,23 +199,156 @@ function Floor() {
   );
 }
 
-/** Steel field table under the crate. */
+/** Wear painted over the table top: scratches, scuffs, mug rings, worn paint at the edges, rust spots. */
+function tableWearTexture(w: number, d: number) {
+  const W = 1024;
+  const H = Math.round((W * d) / w);
+  const rng = new Rng("table-wear");
+  return makeCanvasTexture(W, H, (ctx) => {
+    ctx.clearRect(0, 0, W, H);
+    // Paint worn through along the edges: bare steel showing
+    const edge = ctx.createLinearGradient(0, 0, 0, H);
+    edge.addColorStop(0, "rgba(150,148,140,0.35)");
+    edge.addColorStop(0.04, "rgba(150,148,140,0)");
+    edge.addColorStop(0.96, "rgba(150,148,140,0)");
+    edge.addColorStop(1, "rgba(150,148,140,0.45)");
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 60; i++) {
+      const x = rng.next() * W;
+      const y = rng.next() < 0.5 ? rng.next() * 10 : H - rng.next() * 12;
+      ctx.fillStyle = `rgba(160,156,148,${0.2 + rng.next() * 0.3})`;
+      ctx.fillRect(x, y, 4 + rng.next() * 30, 2 + rng.next() * 4);
+    }
+    // Scratches: mostly along the length, some random
+    for (let i = 0; i < 260; i++) {
+      const x = rng.next() * W;
+      const y = rng.next() * H;
+      const a = rng.next() < 0.7 ? (rng.next() - 0.5) * 0.3 : rng.next() * Math.PI;
+      const l = 10 + rng.next() * 90;
+      ctx.strokeStyle = rng.next() < 0.7 ? `rgba(175,172,160,${0.12 + rng.next() * 0.25})` : `rgba(0,0,0,${0.2 + rng.next() * 0.2})`;
+      ctx.lineWidth = 0.6 + rng.next() * 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      ctx.stroke();
+    }
+    // Scuffed patches where things are dragged
+    for (let i = 0; i < 8; i++) {
+      const x = rng.next() * W;
+      const y = rng.next() * H;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 40 + rng.next() * 80);
+      g.addColorStop(0, "rgba(120,118,108,0.18)");
+      g.addColorStop(1, "rgba(120,118,108,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - 130, y - 130, 260, 260);
+    }
+    // Mug rings
+    for (let i = 0; i < 3; i++) {
+      const x = W * (0.1 + rng.next() * 0.8);
+      const y = H * (0.15 + rng.next() * 0.7);
+      ctx.strokeStyle = `rgba(40,28,16,${0.25 + rng.next() * 0.2})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, 22 + rng.next() * 6, rng.next(), rng.next() + 5.2);
+      ctx.stroke();
+    }
+    // Rust spots and chips
+    for (let i = 0; i < 40; i++) {
+      const x = rng.next() * W;
+      const y = rng.next() * H;
+      const r = 1 + rng.next() * 5;
+      ctx.fillStyle = rng.next() < 0.5 ? `rgba(105,52,22,${0.35 + rng.next() * 0.3})` : `rgba(20,18,15,${0.4 + rng.next() * 0.3})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+/** Steel field table under the crate: pressed top with a folded lip, angle-iron frame, braced legs, feet. */
 function Table() {
-  const top = { w: 1.5, d: 0.95, t: 0.04 };
+  const top = { w: 1.5, d: 0.95, t: 0.035 };
+  const wear = useMemo(() => tableWearTexture(top.w, top.d), [top.w, top.d]);
+  const legH = TABLE_TOP - top.t - FLOOR_Y;
+  const legX = top.w / 2 - 0.07;
+  const legZ = top.d / 2 - 0.07;
+  const apronY = TABLE_TOP - top.t - 0.04;
+  const braceY = FLOOR_Y + 0.14;
+  const paint = "#3e4136";
+  const frame = "#34372f";
   return (
     <group>
       <mesh position={[0, TABLE_TOP - top.t / 2, 0]} receiveShadow castShadow>
         <boxGeometry args={[top.w, top.t, top.d]} />
-        <Worn kind="metal" color="#3e4136" seed="table" metalness={0.45} roughness={0.7} repeat={[3, 2]} />
+        <Worn kind="metal" color={paint} seed="table" metalness={0.45} roughness={0.7} repeat={[3, 2]} />
       </mesh>
+      <mesh position={[0, TABLE_TOP + 0.0004, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[top.w, top.d]} />
+        <meshStandardMaterial map={wear} transparent depthWrite={false} roughness={0.6} metalness={0.3} />
+      </mesh>
+      {/* Folded lip under the edge of the top */}
+      {[-1, 1].map((s) => (
+        <mesh key={`lz${s}`} position={[0, TABLE_TOP - top.t - 0.006, s * (top.d / 2 - 0.004)]} castShadow>
+          <boxGeometry args={[top.w, 0.012, 0.008]} />
+          <Worn kind="metal" color={paint} seed={`lipz${s}`} metalness={0.45} roughness={0.65} repeat={[3, 1]} />
+        </mesh>
+      ))}
+      {[-1, 1].map((s) => (
+        <mesh key={`lx${s}`} position={[s * (top.w / 2 - 0.004), TABLE_TOP - top.t - 0.006, 0]} castShadow>
+          <boxGeometry args={[0.008, 0.012, top.d]} />
+          <Worn kind="metal" color={paint} seed={`lipx${s}`} metalness={0.45} roughness={0.65} />
+        </mesh>
+      ))}
+      {/* Angle-iron apron under the top */}
+      {[-1, 1].map((s) => (
+        <mesh key={`az${s}`} position={[0, apronY, s * legZ]} castShadow>
+          <boxGeometry args={[legX * 2, 0.06, 0.006]} />
+          <Worn kind="metal" color={frame} seed={`apz${s}`} metalness={0.5} roughness={0.6} repeat={[3, 1]} />
+        </mesh>
+      ))}
+      {[-1, 1].map((s) => (
+        <mesh key={`ax${s}`} position={[s * legX, apronY, 0]} castShadow>
+          <boxGeometry args={[0.006, 0.06, legZ * 2]} />
+          <Worn kind="metal" color={frame} seed={`apx${s}`} metalness={0.5} roughness={0.6} />
+        </mesh>
+      ))}
+      {/* Legs: angle iron (two flanges), bolts at the apron, rubber feet */}
       {[-1, 1].flatMap((sx) =>
         [-1, 1].map((sz) => (
-          <mesh key={`${sx}${sz}`} position={[sx * (top.w / 2 - 0.06), (TABLE_TOP - top.t + FLOOR_Y) / 2, sz * (top.d / 2 - 0.06)]} castShadow>
-            <boxGeometry args={[0.04, TABLE_TOP - top.t - FLOOR_Y, 0.04]} />
-            <Worn kind="metal" color="#34372f" seed={`leg${sx}${sz}`} metalness={0.5} roughness={0.6} />
-          </mesh>
+          <group key={`${sx}${sz}`} position={[sx * legX, FLOOR_Y + legH / 2, sz * legZ]}>
+            <mesh position={[sx * 0.016, 0, 0]} castShadow>
+              <boxGeometry args={[0.004, legH, 0.036]} />
+              <Worn kind="metal" color={frame} seed={`leg${sx}${sz}a`} metalness={0.5} roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 0, sz * 0.016]} castShadow>
+              <boxGeometry args={[0.036, legH, 0.004]} />
+              <Worn kind="metal" color={frame} seed={`leg${sx}${sz}b`} metalness={0.5} roughness={0.6} />
+            </mesh>
+            {[-0.012, 0.012].map((dy) => (
+              <mesh key={dy} position={[-sx * 0.006, apronY - (FLOOR_Y + legH / 2) + dy, sz * 0.0195]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.0045, 0.0045, 0.004, 6]} />
+                <meshStandardMaterial color="#2b2b28" metalness={0.7} roughness={0.45} />
+              </mesh>
+            ))}
+            <mesh position={[0, -legH / 2 + 0.008, 0]}>
+              <cylinderGeometry args={[0.022, 0.025, 0.016, 12]} />
+              <meshStandardMaterial color="#151514" roughness={0.9} />
+            </mesh>
+          </group>
         )),
       )}
+      {/* Low cross braces between the legs, on the short sides */}
+      {[-1, 1].map((s) => (
+        <mesh key={`b${s}`} position={[s * legX, braceY, 0]} castShadow>
+          <boxGeometry args={[0.025, 0.025, legZ * 2]} />
+          <Worn kind="metal" color={frame} seed={`brace${s}`} metalness={0.5} roughness={0.6} />
+        </mesh>
+      ))}
+      <mesh position={[0, braceY, 0]} castShadow>
+        <boxGeometry args={[legX * 2, 0.02, 0.02]} />
+        <Worn kind="metal" color={frame} seed="brace-mid" metalness={0.5} roughness={0.6} repeat={[3, 1]} />
+      </mesh>
     </group>
   );
 }
@@ -272,10 +405,24 @@ function Lamps({ seed, durationS }: { seed: string; durationS: number }) {
   const key = useRef<THREE.SpotLight>(null);
   const glow = useRef<THREE.PointLight>(null);
   const bulb = useRef<THREE.MeshStandardMaterial>(null);
+  const inner = useRef<THREE.MeshBasicMaterial>(null);
+  // White enamel inside the shade, lit by the bulb: bright near the socket, dimmer towards the rim,
+  // so the bulb stands out against it instead of everything washing out to white.
+  const innerGlow = useMemo(() => {
+    const tex = makeCanvasTexture(4, 128, (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, "#b8ab92");
+      g.addColorStop(0.5, "#7d725f");
+      g.addColorStop(1, "#4a4438");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 4, 128);
+    });
+    return tex;
+  }, []);
   const flickers = useMemo(() => lampFlickers(seed, durationS), [seed, durationS]);
   const played = useRef(new Set<number>());
   const KEY = 28;
-  const GLOW = 0.9;
+  const GLOW = 0.6;
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     let k = 1;
@@ -290,7 +437,8 @@ function Lamps({ seed, durationS }: { seed: string; durationS: number }) {
     });
     if (key.current) key.current.intensity = KEY * k;
     if (glow.current) glow.current.intensity = GLOW * k;
-    if (bulb.current) bulb.current.emissiveIntensity = 4 * k;
+    if (bulb.current) bulb.current.emissiveIntensity = 1.6 * k;
+    if (inner.current) inner.current.color.setScalar(0.15 + 0.85 * k);
   });
   const cable = 3;
   return (
@@ -327,7 +475,7 @@ function Lamps({ seed, durationS }: { seed: string; durationS: number }) {
         </mesh>
         <mesh position={[0, -0.02, 0]}>
           <cylinderGeometry args={[0.027, 0.143, 0.097, 32, 1, true]} />
-          <meshStandardMaterial color="#e9e4d6" roughness={0.4} side={THREE.BackSide} emissive="#ffe2b0" emissiveIntensity={0.15} />
+          <meshBasicMaterial ref={inner} map={innerGlow} side={THREE.BackSide} />
         </mesh>
         <mesh position={[0, -0.07, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.15, 0.004, 8, 40]} />
@@ -335,10 +483,10 @@ function Lamps({ seed, durationS }: { seed: string; durationS: number }) {
         </mesh>
         <mesh position={[0, -0.04, 0]}>
           <sphereGeometry args={[0.026, 16, 12]} />
-          <meshStandardMaterial ref={bulb} color="#fff4dc" emissive="#ffd9a0" emissiveIntensity={4} toneMapped={false} />
+          <meshStandardMaterial ref={bulb} color="#fff4dc" emissive="#ffd9a0" emissiveIntensity={1.6} roughness={0.2} />
         </mesh>
         {/* Warm pool of light on the lid and the table, no shadow (cheap) */}
-        <pointLight ref={glow} position={[0, -0.06, 0]} intensity={GLOW} distance={2.2} decay={2} color="#ffd29a" />
+        <pointLight ref={glow} position={[0, -0.1, 0]} intensity={GLOW} distance={2.2} decay={2} color="#ffd29a" />
       </group>
     </group>
   );
