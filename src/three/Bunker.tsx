@@ -34,6 +34,29 @@ function concreteTexture() {
       ctx.fillStyle = "rgba(0,0,0,0.18)";
       ctx.fillRect(0, y + (rng.next() - 0.5) * 2, 512, 2);
     }
+    // Aggregate pits, a few hairline cracks
+    for (let i = 0; i < 1800; i++) {
+      ctx.fillStyle = `rgba(0,0,0,${0.15 + rng.next() * 0.35})`;
+      ctx.beginPath();
+      ctx.arc(rng.next() * 512, rng.next() * 512, 0.5 + rng.next() * 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let c = 0; c < 3; c++) {
+      let x = rng.next() * 512;
+      let y = rng.next() * 512;
+      let a = rng.next() * Math.PI * 2;
+      ctx.strokeStyle = "rgba(0,0,0,0.4)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 24; k++) {
+        a += (rng.next() - 0.5) * 0.9;
+        x += Math.cos(a) * 5;
+        y += Math.sin(a) * 5;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
     for (let i = 0; i < 14; i++) {
       const x = rng.next() * 512;
       const y = rng.next() * 512;
@@ -48,27 +71,31 @@ function concreteTexture() {
   return t;
 }
 
-/** Circular fade: opaque under the crate, gone into the dark a few metres around it. */
+/** Circular fade: opaque under the table, then a long smooth fall-off into the dark (no visible edge). */
 function haloTexture() {
-  const t = makeCanvasTexture(256, 256, (ctx) => {
-    const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-    g.addColorStop(0, "#fff");
-    g.addColorStop(0.3, "#fff");
-    g.addColorStop(0.75, "#3a3a3a");
-    g.addColorStop(1, "#000");
+  const t = makeCanvasTexture(512, 512, (ctx) => {
+    const g = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+    // Smoothstep sampled finely, so the eye never catches a ring.
+    for (let i = 0; i <= 24; i++) {
+      const u = i / 24;
+      const x = Math.min(1, Math.max(0, (u - 0.12) / 0.88));
+      const v = 1 - x * x * (3 - 2 * x);
+      const c = Math.round(255 * v * v);
+      g.addColorStop(u, `rgb(${c},${c},${c})`);
+    }
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillRect(0, 0, 512, 512);
   });
   t.colorSpace = THREE.NoColorSpace;
   return t;
 }
 
-const FLOOR_SIZE = 9;
+const FLOOR_SIZE = 12;
 
 function Floor() {
   const map = useMemo(() => {
     const t = concreteTexture();
-    t.repeat.set(7, 7);
+    t.repeat.set(9, 9);
     return t;
   }, []);
   const halo = useMemo(haloTexture, []);
@@ -77,7 +104,7 @@ function Floor() {
     // camera angle (unlike the fog, which follows the camera).
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]} receiveShadow>
       <planeGeometry args={[FLOOR_SIZE, FLOOR_SIZE]} />
-      <meshStandardMaterial map={map} alphaMap={halo} transparent depthWrite={false} color="#6f6c64" roughness={0.9} />
+      <meshStandardMaterial map={map} bumpMap={map} bumpScale={0.8} alphaMap={halo} transparent depthWrite={false} color="#6f6c64" roughness={0.9} />
     </mesh>
   );
 }
