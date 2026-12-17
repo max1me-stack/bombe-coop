@@ -3,36 +3,89 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ease } from "../modules/view";
 import { MONO_FONT, makeCanvasTexture } from "./textures";
+import { Rng } from "../core/rng";
 import { Screw, Worn } from "./wear";
 
-/** Digits 0-9 around a drum, one tenth of the circumference each, painted white on black. */
-let drumTexture: THREE.CanvasTexture | null = null;
-function digitsTexture() {
-  if (!drumTexture) {
-    // High resolution: the digits are seen from close up when zoomed on a module.
+/**
+ * Digits 0-9 around a drum, one tenth of the circumference each: cream paint on a dark lacquered
+ * wheel, as on a mechanical counter. The paint is slightly uneven and chipped, the lacquer has
+ * fine turning marks, and a bump map gives the paint a little thickness so it catches the light.
+ */
+let drumTextures: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } | null = null;
+function digitsTextures() {
+  if (!drumTextures) {
     const C = 256;
-    drumTexture = makeCanvasTexture(C * 10, 384, (ctx) => {
-      ctx.fillStyle = "#121212";
-      ctx.fillRect(0, 0, C * 10, 384);
+    const W = C * 10;
+    const H = 384;
+    const rng = new Rng("drum-paint");
+    const glyphs = (ctx: CanvasRenderingContext2D, color: string) => {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = `bold 250px ${MONO_FONT}`;
+      ctx.font = `bold 236px ${MONO_FONT}`;
       for (let d = 0; d < 10; d++) {
         ctx.save();
-        // Drawn on its side: once the drum lies along x, the glyph stands upright.
-        ctx.translate(d * C + C / 2, 192);
-        ctx.rotate(Math.PI / 2);
-        ctx.fillStyle = "#ece6d6";
-        ctx.fillText(String(d), 0, 12);
+        // Drawn on its side: once the drum lies along x, the glyph stands upright. Each wheel was
+        // printed by hand: a hair off centre, never quite square.
+        ctx.translate(d * C + C / 2 + (rng.next() - 0.5) * 6, H / 2 + (rng.next() - 0.5) * 6);
+        ctx.rotate(Math.PI / 2 + (rng.next() - 0.5) * 0.03);
+        ctx.fillStyle = color;
+        ctx.fillText(String(d), 0, 10);
         ctx.restore();
-        // Thin rule between digits, as on a printed drum
-        ctx.fillStyle = "rgba(255,255,255,0.07)";
-        ctx.fillRect(d * C, 0, 3, 384);
       }
+    };
+    const paint = document.createElement("canvas");
+    paint.width = W;
+    paint.height = H;
+    const pctx = paint.getContext("2d")!;
+    glyphs(pctx, "#fff");
+    // Worn paint: small chips and thin spots taken out of the digits.
+    pctx.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < 900; i++) {
+      pctx.fillStyle = `rgba(0,0,0,${0.25 + rng.next() * 0.6})`;
+      pctx.beginPath();
+      pctx.arc(rng.next() * W, rng.next() * H, 0.8 + rng.next() * 2.6, 0, Math.PI * 2);
+      pctx.fill();
+    }
+    const map = makeCanvasTexture(W, H, (ctx) => {
+      ctx.fillStyle = "#17171a";
+      ctx.fillRect(0, 0, W, H);
+      // Turning marks around the wheel (horizontal in the texture = around the drum)
+      for (let i = 0; i < 260; i++) {
+        const v = rng.next() * 0.06;
+        ctx.fillStyle = rng.next() < 0.5 ? `rgba(255,255,255,${v})` : `rgba(0,0,0,${v * 2})`;
+        ctx.fillRect(0, rng.next() * H, W, 1 + rng.next() * 2);
+      }
+      // Paint: soft edge, warm cream, a little grime in the counters of the glyphs
+      ctx.save();
+      ctx.shadowColor = "rgba(236,226,200,0.55)";
+      ctx.shadowBlur = 3;
+      ctx.globalAlpha = 0.94;
+      ctx.drawImage(paint, 0, 0);
+      ctx.restore();
+      ctx.globalCompositeOperation = "multiply";
+      for (let i = 0; i < 120; i++) {
+        const x = rng.next() * W;
+        const y = rng.next() * H;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 20 + rng.next() * 40);
+        g.addColorStop(0, `rgba(150,135,105,${0.25 + rng.next() * 0.3})`);
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 60, y - 60, 120, 120);
+      }
+      ctx.globalCompositeOperation = "source-over";
     });
-    drumTexture.anisotropy = 16;
+    map.anisotropy = 16;
+    const bump = makeCanvasTexture(W, H, (ctx) => {
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, W, H);
+      ctx.filter = "blur(1.5px)";
+      ctx.drawImage(paint, 0, 0);
+      ctx.filter = "none";
+    });
+    bump.colorSpace = THREE.NoColorSpace;
+    drumTextures = { map, bump };
   }
-  return drumTexture;
+  return drumTextures;
 }
 
 const angleOf = (d: number) => -((d + 0.5) / 10) * Math.PI * 2;
@@ -109,12 +162,12 @@ function Drum({ digit, x, r, w, z }: { digit: number; x: number; r: number; w: n
     cur.current += (target - cur.current) * ease(14, dt);
     ref.current.rotation.y = cur.current;
   });
-  const map = useMemo(digitsTexture, []);
+  const { map, bump } = useMemo(digitsTextures, []);
   return (
     <group position={[x, 0, z]} rotation={[0, 0, Math.PI / 2]}>
       <mesh ref={ref} rotation={[0, cur.current, 0]}>
         <cylinderGeometry args={[r, r, w, 48]} />
-        <meshStandardMaterial map={map} roughness={0.45} metalness={0.05} />
+        <meshStandardMaterial map={map} bumpMap={bump} bumpScale={0.6} roughness={0.88} metalness={0} envMapIntensity={0.25} />
       </mesh>
       {/* Hub discs on each side, as on a real counter wheel */}
       {[-1, 1].map((k) => (
@@ -159,12 +212,29 @@ export function Drums({ value, position, h = 0.016, label }: { value: string; po
     for (let i = 0; i < n; i++) {
       const x = -winW / 2 + i * (w + gap);
       // Windows a hair larger than the drums, drawn clockwise as holes.
-      shape.holes.push(roundedRect(x - bevel, -winH / 2 - bevel, w + bevel * 2, winH + bevel * 2, 0.0008));
+      // The margin stays well under half the gap: windows that touch break the triangulation.
+      const m = Math.min(bevel, gap * 0.25);
+      shape.holes.push(roundedRect(x - m, -winH / 2 - m, w + m * 2, winH + m * 2, 0.0008));
     }
     const g = new THREE.ExtrudeGeometry(shape, { depth: D - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6 });
     g.translate(0, 0, bevel);
     return g;
   }, [n, outerW, outerH, winW, winH, w, gap, D, frame]);
+  const lugGeometry = useMemo(() => {
+    // Along +x: from inside the housing to the screw, half-round around it.
+    const x0 = outerW / 2 - 0.002;
+    const xs = outerW / 2 + h * 0.3;
+    const hw = h * 0.3;
+    const s = new THREE.Shape();
+    s.moveTo(x0, -hw);
+    s.lineTo(xs, -hw);
+    s.absarc(xs, 0, hw, -Math.PI / 2, Math.PI / 2, false);
+    s.lineTo(x0, hw);
+    s.lineTo(x0, -hw);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.0008, bevelEnabled: true, bevelThickness: 0.0002, bevelSize: 0.0002, bevelSegments: 1, curveSegments: 16 });
+    g.translate(0, 0, 0.0002);
+    return g;
+  }, [outerW, h]);
   return (
     <group position={position}>
       <mesh position={[0, 0, 0.0004]}>
@@ -190,7 +260,7 @@ export function Drums({ value, position, h = 0.016, label }: { value: string; po
             {/* Glass with its reflections */}
             <mesh position={[0, 0, D - 0.0003]}>
               <planeGeometry args={[w, winH]} />
-              <meshStandardMaterial map={glassTexture()} transparent roughness={0.1} metalness={0} depthWrite={false} />
+              <meshBasicMaterial map={glassTexture()} transparent depthWrite={false} toneMapped={false} />
             </mesh>
           </group>
         );
@@ -201,8 +271,14 @@ export function Drums({ value, position, h = 0.016, label }: { value: string; po
           <meshStandardMaterial map={label} transparent roughness={0.8} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
       )}
-      <Screw position={[-outerW / 2 - h * 0.3, 0, 0.001]} size={h * 0.34} />
-      <Screw position={[outerW / 2 + h * 0.3, 0, 0.001]} size={h * 0.34} />
+      {/* Fixing lugs: straight end under the housing, rounded end around each screw */}
+      {[-1, 1].map((k) => (
+        <mesh key={`lug${k}`} geometry={lugGeometry} rotation={[0, 0, k > 0 ? 0 : Math.PI]} castShadow receiveShadow>
+          {bezel}
+        </mesh>
+      ))}
+      <Screw position={[-outerW / 2 - h * 0.3, 0, 0.0014]} size={h * 0.34} />
+      <Screw position={[outerW / 2 + h * 0.3, 0, 0.0014]} size={h * 0.34} />
     </group>
   );
 }

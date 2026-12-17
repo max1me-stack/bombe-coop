@@ -315,7 +315,8 @@ function CallLamp({ calling }: { calling: boolean }) {
         <RCyl args={[0.0075, 0.0085, 0.006, 0.0015, 24]} />
         <Worn kind="metal" color="#8b877e" seed="radio-lampring" metalness={0.9} roughness={0.3} />
       </mesh>
-      <mesh position={[0, 0, 0.0065]}>
+      {/* Dome facing the player (a sphere's upper half points along +y, hence the turn) */}
+      <mesh position={[0, 0, 0.0062]} rotation={[Math.PI / 2, 0, 0]}>
         <sphereGeometry args={[0.0058, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
         <meshStandardMaterial ref={mat} color="#6b4a16" emissive="#ffb347" emissiveIntensity={0} roughness={0.25} transparent opacity={0.92} />
       </mesh>
