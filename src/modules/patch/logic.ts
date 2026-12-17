@@ -57,7 +57,9 @@ export type PatchAction =
   | { type: "jack"; row: "o" | "d"; index: number }
   | { type: "establish" }
   /** Put down the cord in hand without unplugging anything (the player left the board). */
-  | { type: "release" };
+  | { type: "release" }
+  /** Click in the void: the plug in hand is let go where it is, i.e. back on its hook, unplugged. */
+  | { type: "drop" };
 
 export const CORD_COUNT = 3;
 
@@ -162,6 +164,8 @@ export const patchLogic: ModuleLogic<PatchRules, PatchState, PatchAction> = {
       }
       case "release":
         return { state: putDown(state), result: "ok" };
+      case "drop":
+        return { state: { ...state, held: null, from: null }, result: "ok" };
       case "jack": {
         const key = action.row;
         const occupied = (s: PatchState) => s.cords.findIndex((c) => c[key] === action.index);

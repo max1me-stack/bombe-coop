@@ -14,7 +14,8 @@ import { useDefuserLink } from "../net/useDefuserLink";
 
 const END_DELAY_MS = 1200;
 /** After a loss, let the blast play out before the end screen. */
-const EXPLODED_DELAY_MS = EXPLOSION_S * 1000;
+// The report comes up while the smoke is still settling.
+const EXPLODED_DELAY_MS = EXPLOSION_S * 1000 * 0.5;
 
 export function DefuserBomb({ bomb, onEnd, onQuit, reported = false }: { bomb: Bomb; onEnd(state: GameState): void; onQuit(): void; reported?: boolean }) {
   const onEndRef = useRef(onEnd);

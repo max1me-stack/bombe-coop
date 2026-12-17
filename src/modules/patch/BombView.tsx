@@ -290,10 +290,10 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
-      {/* Clicking the board anywhere but a jack or a plug puts the cord in hand down (just above
+      {/* Clicking the board anywhere but a jack or a plug lets the plug in hand go, unplugged (just above
           the panel, behind every part, so the parts get their clicks first). */}
       {active && state.held !== null && (
-        <mesh position={[0, 0, 0.0006]} onClick={onPart(active, () => onAction({ type: "release" }))}>
+        <mesh position={[0, 0, 0.0006]} onClick={onPart(active, () => onAction({ type: "drop" }))}>
           <planeGeometry args={[0.27, 0.27]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>

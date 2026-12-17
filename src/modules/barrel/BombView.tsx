@@ -19,7 +19,7 @@ const STEP = Math.PI / 3;
 const chamberAngle = (i: number) => Math.PI / 2 - i * STEP;
 const LOUPE: [number, number] = [CENTER[0], CENTER[1] + RING];
 const LEVER_X = 0.103;
-const TRAY_Y = -0.097;
+const TRAY_Y = -0.088;
 
 /** Barrel face: chamber mouths and engraved Roman numerals, turning with the barrel. */
 function faceTexture() {
@@ -348,7 +348,7 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
       {([-1, 1] as const).map((dir) => (
         <group
           key={dir}
-          position={[CENTER[0] + dir * BARREL_R, CENTER[1] - BARREL_R - 0.02, 0]}
+          position={[CENTER[0] + dir * (BARREL_R - 0.012), CENTER[1] - BARREL_R - 0.01, 0]}
           onClick={onPart(active, () => onAction({ type: "turn", dir: dir === 1 ? -1 : 1 }))}
           {...hoverProps(active)}
         >

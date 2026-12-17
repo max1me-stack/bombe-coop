@@ -108,4 +108,13 @@ describe("Tableau de brassage", () => {
     expect(s.cords[0]).toEqual({ o: 2, d: 3 });
     expect(s.held).toBeNull();
   });
+
+  it("a click in the void lets the plug in hand go, unplugged", () => {
+    const c = all[6]!;
+    let s = run(patchLogic, c.state, [{ type: "take", cord: 0 }, { type: "take", cord: 0 }], c.ctx).state;
+    s = run(patchLogic, s, [{ type: "take", cord: 0 }, { type: "jack", row: "o", index: 2 }, { type: "take", cord: 0 }, { type: "jack", row: "d", index: 3 }], c.ctx).state;
+    s = run(patchLogic, s, [{ type: "jack", row: "d", index: 3 }, { type: "drop" }], c.ctx).state;
+    expect(s.cords[0]).toEqual({ o: 2, d: null });
+    expect(s.held).toBeNull();
+  });
 });
