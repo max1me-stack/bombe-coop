@@ -108,7 +108,7 @@ function windowShade() {
 }
 
 /** Rounded rectangle path (for the housing and its windows). */
-function roundedRect(x: number, y: number, w: number, h: number, r: number): THREE.Shape {
+export function roundedRect(x: number, y: number, w: number, h: number, r: number): THREE.Shape {
   const s = new THREE.Shape();
   s.moveTo(x + r, y);
   s.lineTo(x + w - r, y);

@@ -4,13 +4,15 @@ import * as THREE from "three";
 import { Rng } from "../core/rng";
 import { erode, makeCanvasTexture, MONO_FONT, stampText, STENCIL_FONT } from "./textures";
 import { RCyl, Worn } from "./wear";
+import { roundedRect } from "./Drums";
 
 /**
  * Countdown in glass display tubes behind a smoked window, strike lamps under it.
  * Lamps show ✕ when lit and a hollow ○ when not: the state never depends on colour alone.
  */
 
-const HOUSING = { w: 0.232, h: 0.118, d: 0.03, y: 0.03 };
+/** Housing around the tube window: w, h are the window opening; t is the width of the frame around it. */
+const HOUSING = { w: 0.216, h: 0.102, t: 0.013, d: 0.03, y: 0.03 };
 const LAMP_Y = -0.082;
 
 /**
@@ -170,10 +172,10 @@ function legendTexture() {
   return makeCanvasTexture(512, 64, (ctx) => {
     ctx.clearRect(0, 0, 512, 64);
     ctx.fillStyle = "rgba(222,216,196,0.85)";
-    ctx.font = `40px ${STENCIL_FONT}`;
+    ctx.font = `bold 54px ${STENCIL_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("MINUTERIE  MOD. 7-D", 256, 34);
+    ctx.fillText("MINUTERIE  MOD. 7-D", 256, 35, 500);
     erode(ctx, 512, 64, new Rng("timer-legend"), 1.1);
   });
 }
@@ -196,21 +198,24 @@ export function Timer({ timeText, strikes, maxStrikes }: { timeText: string; str
   }, [readout, timeText]);
   const lampGap = 0.034;
   const lampStart = -((maxStrikes - 1) * lampGap) / 2 + 0.03;
-  const { w, h, d, y } = HOUSING;
-  const t = 0.008; // frame thickness
+  const { w: iw, h: ih, t, d, y } = HOUSING;
+  const w = iw + t * 2;
+  const h = ih + t * 2;
+  // The frame is one piece: a rounded plate with the window cut out, bevelled all round.
+  const frameGeometry = useMemo(() => {
+    const bevel = 0.0015;
+    const shape = roundedRect(-w / 2 + bevel, -h / 2 + bevel, w - bevel * 2, h - bevel * 2, 0.004);
+    shape.holes.push(roundedRect(-iw / 2 - bevel, -ih / 2 - bevel, iw + bevel * 2, ih + bevel * 2, 0.002));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: d - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6 });
+    g.translate(0, 0, bevel);
+    return g;
+  }, [w, h, iw, ih, d]);
   return (
     <group>
       {/* Housing frame around the tube window */}
-      {[
-        [0, y + h / 2 - t / 2, w, t],
-        [0, y - h / 2 + t / 2, w, t],
-        [-w / 2 + t / 2, y, t, h],
-        [w / 2 - t / 2, y, t, h],
-      ].map(([fx, fy, fw, fh], i) => (
-        <RoundedBox key={i} args={[fw as number, fh as number, d]} radius={0.002} smoothness={3} position={[fx as number, fy as number, 0.01 + d / 2]}>
-          <Worn kind="metal" color="#26282a" seed={`timerframe${i}`} roughness={0.55} />
-        </RoundedBox>
-      ))}
+      <mesh geometry={frameGeometry} position={[0, y, 0.01]}>
+        <Worn kind="metal" color="#26282a" seed="timerframe" roughness={0.55} />
+      </mesh>
       {/* Inside of the box: matt black, faint glow of the tubes (no light: it would leak onto the panel outside) */}
       <mesh position={[0, y, 0.0106]}>
         <planeGeometry args={[w - t * 2, h - t * 2]} />
@@ -228,7 +233,7 @@ export function Timer({ timeText, strikes, maxStrikes }: { timeText: string; str
       </mesh>
       {/* Painted legend on the frame */}
       <mesh position={[0, y + h / 2 - t / 2, 0.01 + d + 0.0002]}>
-        <planeGeometry args={[w * 0.6, t * 0.75]} />
+        <planeGeometry args={[w * 0.62, t * 0.8]} />
         <meshStandardMaterial map={legend} transparent roughness={0.85} />
       </mesh>
       {/* Strike row */}

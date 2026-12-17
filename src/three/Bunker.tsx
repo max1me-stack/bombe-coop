@@ -5,7 +5,6 @@ import { Rng } from "../core/rng";
 import { playLampBuzz } from "../audio/sfx";
 import { CRATE } from "./layout";
 import { makeCanvasTexture } from "./textures";
-import { Worn } from "./wear";
 
 /**
  * The bunker around the crate, kept light on purpose: no walls, only a round pool of concrete floor
@@ -199,118 +198,89 @@ function Floor() {
   );
 }
 
-/** Wear painted over the table top: scratches, scuffs, mug rings, worn paint at the edges, rust spots. */
-function tableWearTexture(w: number, d: number) {
-  const W = 1024;
-  const H = Math.round((W * d) / w);
-  const rng = new Rng("table-wear");
-  return makeCanvasTexture(W, H, (ctx) => {
-    ctx.clearRect(0, 0, W, H);
-    // Paint worn through along the edges: bare steel showing
-    const edge = ctx.createLinearGradient(0, 0, 0, H);
-    edge.addColorStop(0, "rgba(150,148,140,0.35)");
-    edge.addColorStop(0.04, "rgba(150,148,140,0)");
-    edge.addColorStop(0.96, "rgba(150,148,140,0)");
-    edge.addColorStop(1, "rgba(150,148,140,0.45)");
-    ctx.fillStyle = edge;
+/** Brushed stainless steel: fine streaks along one direction, a few faint smudges (colour and roughness). */
+function brushedSteel() {
+  const rng = new Rng("table-steel");
+  const W = 512;
+  const H = 512;
+  const draw = (ctx: CanvasRenderingContext2D, base: number, spread: number) => {
+    ctx.fillStyle = `rgb(${base},${base},${base})`;
     ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 60; i++) {
-      const x = rng.next() * W;
-      const y = rng.next() < 0.5 ? rng.next() * 10 : H - rng.next() * 12;
-      ctx.fillStyle = `rgba(160,156,148,${0.2 + rng.next() * 0.3})`;
-      ctx.fillRect(x, y, 4 + rng.next() * 30, 2 + rng.next() * 4);
+    for (let i = 0; i < 2600; i++) {
+      const v = base + (rng.next() - 0.5) * spread;
+      ctx.fillStyle = `rgba(${v},${v},${v},${0.25 + rng.next() * 0.4})`;
+      ctx.fillRect(rng.next() * W - 60, rng.next() * H, 60 + rng.next() * 300, 1);
     }
-    // Scratches: mostly along the length, some random
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 6; i++) {
       const x = rng.next() * W;
       const y = rng.next() * H;
-      const a = rng.next() < 0.7 ? (rng.next() - 0.5) * 0.3 : rng.next() * Math.PI;
-      const l = 10 + rng.next() * 90;
-      ctx.strokeStyle = rng.next() < 0.7 ? `rgba(175,172,160,${0.12 + rng.next() * 0.25})` : `rgba(0,0,0,${0.2 + rng.next() * 0.2})`;
-      ctx.lineWidth = 0.6 + rng.next() * 1.2;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-      ctx.stroke();
-    }
-    // Scuffed patches where things are dragged
-    for (let i = 0; i < 8; i++) {
-      const x = rng.next() * W;
-      const y = rng.next() * H;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 40 + rng.next() * 80);
-      g.addColorStop(0, "rgba(120,118,108,0.18)");
-      g.addColorStop(1, "rgba(120,118,108,0)");
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 40 + rng.next() * 70);
+      g.addColorStop(0, `rgba(${base + spread},${base + spread},${base + spread},0.12)`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
-      ctx.fillRect(x - 130, y - 130, 260, 260);
+      ctx.fillRect(x - 120, y - 120, 240, 240);
     }
-    // Mug rings
-    for (let i = 0; i < 3; i++) {
-      const x = W * (0.1 + rng.next() * 0.8);
-      const y = H * (0.15 + rng.next() * 0.7);
-      ctx.strokeStyle = `rgba(40,28,16,${0.25 + rng.next() * 0.2})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(x, y, 22 + rng.next() * 6, rng.next(), rng.next() + 5.2);
-      ctx.stroke();
-    }
-    // Rust spots and chips
-    for (let i = 0; i < 40; i++) {
-      const x = rng.next() * W;
-      const y = rng.next() * H;
-      const r = 1 + rng.next() * 5;
-      ctx.fillStyle = rng.next() < 0.5 ? `rgba(105,52,22,${0.35 + rng.next() * 0.3})` : `rgba(20,18,15,${0.4 + rng.next() * 0.3})`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  });
+  };
+  const map = makeCanvasTexture(W, H, (ctx) => draw(ctx, 175, 60));
+  const rough = makeCanvasTexture(W, H, (ctx) => draw(ctx, 95, 70));
+  rough.colorSpace = THREE.NoColorSpace;
+  for (const tex of [map, rough]) {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+  }
+  return { map, rough };
 }
 
-/** Steel field table under the crate: pressed top with a folded lip, angle-iron frame, braced legs, feet. */
+function Steel({ repeat = [1, 1] }: { repeat?: [number, number] }) {
+  const base = useMemo(brushedSteel, []);
+  const tex = useMemo(() => {
+    const map = base.map.clone();
+    const rough = base.rough.clone();
+    for (const x of [map, rough]) x.repeat.set(repeat[0], repeat[1]);
+    return { map, rough };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, repeat[0], repeat[1]]);
+  return <meshStandardMaterial color="#c9ccce" map={tex.map} roughnessMap={tex.rough} roughness={1} metalness={0.9} />;
+}
+
+/** Stainless steel table under the crate: pressed top with a folded lip, angle-iron frame, braced legs, feet. */
 function Table() {
   const top = { w: 1.5, d: 0.95, t: 0.035 };
-  const wear = useMemo(() => tableWearTexture(top.w, top.d), [top.w, top.d]);
-  const legH = TABLE_TOP - top.t - FLOOR_Y;
+    const legH = TABLE_TOP - top.t - FLOOR_Y;
   const legX = top.w / 2 - 0.07;
   const legZ = top.d / 2 - 0.07;
   const apronY = TABLE_TOP - top.t - 0.04;
   const braceY = FLOOR_Y + 0.14;
-  const paint = "#3e4136";
-  const frame = "#34372f";
   return (
     <group>
       <mesh position={[0, TABLE_TOP - top.t / 2, 0]} receiveShadow castShadow>
         <boxGeometry args={[top.w, top.t, top.d]} />
-        <Worn kind="metal" color={paint} seed="table" metalness={0.45} roughness={0.7} repeat={[3, 2]} />
-      </mesh>
-      <mesh position={[0, TABLE_TOP + 0.0004, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[top.w, top.d]} />
-        <meshStandardMaterial map={wear} transparent depthWrite={false} roughness={0.6} metalness={0.3} />
+        <Steel repeat={[2, 1.3]} />
       </mesh>
       {/* Folded lip under the edge of the top */}
       {[-1, 1].map((s) => (
         <mesh key={`lz${s}`} position={[0, TABLE_TOP - top.t - 0.006, s * (top.d / 2 - 0.004)]} castShadow>
           <boxGeometry args={[top.w, 0.012, 0.008]} />
-          <Worn kind="metal" color={paint} seed={`lipz${s}`} metalness={0.45} roughness={0.65} repeat={[3, 1]} />
+          <Steel />
         </mesh>
       ))}
       {[-1, 1].map((s) => (
         <mesh key={`lx${s}`} position={[s * (top.w / 2 - 0.004), TABLE_TOP - top.t - 0.006, 0]} castShadow>
           <boxGeometry args={[0.008, 0.012, top.d]} />
-          <Worn kind="metal" color={paint} seed={`lipx${s}`} metalness={0.45} roughness={0.65} />
+          <Steel />
         </mesh>
       ))}
       {/* Angle-iron apron under the top */}
       {[-1, 1].map((s) => (
         <mesh key={`az${s}`} position={[0, apronY, s * legZ]} castShadow>
           <boxGeometry args={[legX * 2, 0.06, 0.006]} />
-          <Worn kind="metal" color={frame} seed={`apz${s}`} metalness={0.5} roughness={0.6} repeat={[3, 1]} />
+          <Steel />
         </mesh>
       ))}
       {[-1, 1].map((s) => (
         <mesh key={`ax${s}`} position={[s * legX, apronY, 0]} castShadow>
           <boxGeometry args={[0.006, 0.06, legZ * 2]} />
-          <Worn kind="metal" color={frame} seed={`apx${s}`} metalness={0.5} roughness={0.6} />
+          <Steel />
         </mesh>
       ))}
       {/* Legs: angle iron (two flanges), bolts at the apron, rubber feet */}
@@ -319,11 +289,11 @@ function Table() {
           <group key={`${sx}${sz}`} position={[sx * legX, FLOOR_Y + legH / 2, sz * legZ]}>
             <mesh position={[sx * 0.016, 0, 0]} castShadow>
               <boxGeometry args={[0.004, legH, 0.036]} />
-              <Worn kind="metal" color={frame} seed={`leg${sx}${sz}a`} metalness={0.5} roughness={0.6} />
+              <Steel />
             </mesh>
             <mesh position={[0, 0, sz * 0.016]} castShadow>
               <boxGeometry args={[0.036, legH, 0.004]} />
-              <Worn kind="metal" color={frame} seed={`leg${sx}${sz}b`} metalness={0.5} roughness={0.6} />
+              <Steel />
             </mesh>
             {[-0.012, 0.012].map((dy) => (
               <mesh key={dy} position={[-sx * 0.006, apronY - (FLOOR_Y + legH / 2) + dy, sz * 0.0195]} rotation={[Math.PI / 2, 0, 0]}>
@@ -342,12 +312,12 @@ function Table() {
       {[-1, 1].map((s) => (
         <mesh key={`b${s}`} position={[s * legX, braceY, 0]} castShadow>
           <boxGeometry args={[0.025, 0.025, legZ * 2]} />
-          <Worn kind="metal" color={frame} seed={`brace${s}`} metalness={0.5} roughness={0.6} />
+          <Steel />
         </mesh>
       ))}
       <mesh position={[0, braceY, 0]} castShadow>
         <boxGeometry args={[legX * 2, 0.02, 0.02]} />
-        <Worn kind="metal" color={frame} seed="brace-mid" metalness={0.5} roughness={0.6} repeat={[3, 1]} />
+        <Steel />
       </mesh>
     </group>
   );
@@ -468,10 +438,18 @@ function Lamps({ seed, durationS }: { seed: string; durationS: number }) {
           <cylinderGeometry args={[0.018, 0.022, 0.05, 16]} />
           <meshStandardMaterial color="#1b1a18" roughness={0.45} />
         </mesh>
-        {/* Enamel shade: black outside, white inside, rolled rim */}
+        {/* Enamel shade: black outside, white inside, rolled rim, closed at the top around the socket */}
+        <mesh position={[0, 0.0302, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.031, 32]} />
+          <meshStandardMaterial color="#0e0e0e" roughness={0.75} metalness={0.1} envMapIntensity={0.3} />
+        </mesh>
+        <mesh position={[0, 0.029, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.03, 32]} />
+          <meshBasicMaterial color="#b8ab92" />
+        </mesh>
         <mesh position={[0, -0.02, 0]}>
           <cylinderGeometry args={[0.03, 0.15, 0.1, 32, 1, true]} />
-          <meshStandardMaterial color="#0e0e0e" roughness={0.4} metalness={0.2} side={THREE.FrontSide} />
+          <meshStandardMaterial color="#0e0e0e" roughness={0.75} metalness={0.1} envMapIntensity={0.3} side={THREE.FrontSide} />
         </mesh>
         <mesh position={[0, -0.02, 0]}>
           <cylinderGeometry args={[0.027, 0.143, 0.097, 32, 1, true]} />
@@ -479,7 +457,7 @@ function Lamps({ seed, durationS }: { seed: string; durationS: number }) {
         </mesh>
         <mesh position={[0, -0.07, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.15, 0.004, 8, 40]} />
-          <meshStandardMaterial color="#0e0e0e" roughness={0.4} metalness={0.2} />
+          <meshStandardMaterial color="#0e0e0e" roughness={0.75} metalness={0.1} envMapIntensity={0.3} />
         </mesh>
         <mesh position={[0, -0.04, 0]}>
           <sphereGeometry args={[0.026, 16, 12]} />
