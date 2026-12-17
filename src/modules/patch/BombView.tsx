@@ -197,6 +197,11 @@ function Plug({ position, n, color, raised, onClick, active, exit = -1, ghost = 
       onClick={ghost ? undefined : onClick}
       {...(ghost ? {} : hoverProps(active))}
     >
+      {/* Wider click zone around the plug */}
+      <mesh position={[0, 0, 0.012]}>
+        <sphereGeometry args={[0.0135, 12, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
       {/* Nickel sleeve going into the jack */}
       <mesh position={[0, 0, 0.003]} rotation={[Math.PI / 2, 0, 0]} castShadow>
         <RCyl args={[0.0048, 0.0048, 0.008, 0.0008, 20]} />
@@ -315,6 +320,11 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
                 <mesh position={[0, 0, 0.0012]}>
                   <circleGeometry args={[0.0056, 20]} />
                   <meshStandardMaterial color="#020202" roughness={0.9} />
+                </mesh>
+                {/* Wider click zone around the socket, so a slightly off click still lands */}
+                <mesh position={[0, 0, 0.006]}>
+                  <circleGeometry args={[0.0145, 24]} />
+                  <meshBasicMaterial transparent opacity={0} depthWrite={false} />
                 </mesh>
               </group>
               {/* Brass name plate: outside the rows, so cords never hide it */}

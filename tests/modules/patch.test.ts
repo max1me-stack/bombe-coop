@@ -91,22 +91,29 @@ describe("Tableau de brassage", () => {
     expect(c.state.cords).toHaveLength(CORD_COUNT);
     let s = run(patchLogic, c.state, [{ type: "take", cord: 0 }, { type: "take", cord: 0 }, { type: "take", cord: 1 }, { type: "take", cord: 1 }, { type: "take", cord: 2 }, { type: "take", cord: 2 }], c.ctx).state;
     s = run(patchLogic, s, [{ type: "take", cord: 0 }, { type: "jack", row: "o", index: 0 }, { type: "take", cord: 1 }, { type: "jack", row: "o", index: 0 }], c.ctx).state;
-    // The jack's plug comes into the hand; the cord that was in hand goes back to its place.
-    expect(s.cords[1]!.o).toBeNull();
+    // Swap: the plug in hand takes the jack, the plug that was there comes into the hand.
+    expect(s.cords[1]!.o).toBe(0);
     expect(s.cords[0]!.o).toBeNull();
+    expect(s.cords.filter((c) => c.o === 0)).toHaveLength(1);
     expect(s.held).toBe(0);
   });
 
-  it("a plug pulled from a jack goes back to it when another cord is taken or the hand is emptied", () => {
+  it("a plug pulled from a jack goes back to it when the player leaves the board", () => {
     const c = all[6]!;
     let s = run(patchLogic, c.state, [{ type: "take", cord: 0 }, { type: "take", cord: 0 }], c.ctx).state;
     s = run(patchLogic, s, [{ type: "take", cord: 0 }, { type: "jack", row: "o", index: 2 }, { type: "take", cord: 0 }, { type: "jack", row: "d", index: 3 }], c.ctx).state;
-    s = run(patchLogic, s, [{ type: "jack", row: "d", index: 3 }, { type: "take", cord: 1 }], c.ctx).state;
-    expect(s.cords[0]).toEqual({ o: 2, d: 3 });
-    expect(s.held).toBe(1);
-    s = run(patchLogic, s, [{ type: "release" }, { type: "jack", row: "o", index: 2 }, { type: "release" }], c.ctx).state;
+    s = run(patchLogic, s, [{ type: "jack", row: "d", index: 3 }, { type: "release" }], c.ctx).state;
     expect(s.cords[0]).toEqual({ o: 2, d: 3 });
     expect(s.held).toBeNull();
+  });
+
+  it("taking a hanging cord swaps it with the plug in hand, which goes to hang", () => {
+    const c = all[6]!;
+    let s = run(patchLogic, c.state, [{ type: "take", cord: 0 }, { type: "take", cord: 0 }, { type: "take", cord: 1 }, { type: "take", cord: 1 }], c.ctx).state;
+    s = run(patchLogic, s, [{ type: "take", cord: 0 }, { type: "jack", row: "o", index: 2 }, { type: "take", cord: 0 }, { type: "jack", row: "d", index: 3 }], c.ctx).state;
+    s = run(patchLogic, s, [{ type: "jack", row: "d", index: 3 }, { type: "take", cord: 1 }], c.ctx).state;
+    expect(s.cords[0]).toEqual({ o: 2, d: null });
+    expect(s.held).toBe(1);
   });
 
   it("a click in the void lets the plug in hand go, unplugged", () => {

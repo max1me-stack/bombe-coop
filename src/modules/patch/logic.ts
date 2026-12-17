@@ -160,7 +160,8 @@ export const patchLogic: ModuleLogic<PatchRules, PatchState, PatchAction> = {
           const cords = state.cords.map((c, i) => (i === action.cord ? { o: null, d: null } : c));
           return { state: { ...state, cords, held: null, from: null }, result: "ok" };
         }
-        return { state: { ...putDown(state), held: action.cord }, result: "ok" };
+        // Swap: the plug in hand goes to hang where the clicked one was, the clicked one comes to hand.
+        return { state: { ...state, held: action.cord, from: null }, result: "ok" };
       }
       case "release":
         return { state: putDown(state), result: "ok" };
@@ -169,7 +170,14 @@ export const patchLogic: ModuleLogic<PatchRules, PatchState, PatchAction> = {
       case "jack": {
         const key = action.row;
         const occupied = (s: PatchState) => s.cords.findIndex((c) => c[key] === action.index);
-        if (occupied(state) >= 0) {
+        const taken = occupied(state);
+        if (taken >= 0 && state.held !== null && taken !== state.held && state.cords[state.held]?.[key] === null) {
+          // Swap: the plug in hand goes into this jack, the plug that was there comes to hand.
+          const held = state.held;
+          const cords = state.cords.map((c, i) => (i === taken ? { ...c, [key]: null } : i === held ? { ...c, [key]: action.index } : c));
+          return { state: { ...state, cords, held: taken, from: null }, result: "ok" };
+        }
+        if (taken >= 0) {
           // Clicking a plugged plug pulls it out and keeps it in hand (the cord's other end stays
           // where it is). A plug already in hand goes back to the jack it came from.
           const s = putDown(state);
