@@ -47,6 +47,8 @@ export interface PatchState {
   cords: Cord[];
   /** Cord currently in hand (UI), or null. */
   held: number | null;
+  /** Jack the plug in hand was pulled from, if any: it goes back there when put down. */
+  from?: { row: "o" | "d"; index: number } | null;
   solved: boolean;
 }
 
@@ -58,6 +60,17 @@ export type PatchAction =
   | { type: "release" };
 
 export const CORD_COUNT = 3;
+
+/** Empties the hand: a plug pulled from a jack goes back into it (if still free), else to its hook. */
+function putDown(state: PatchState): PatchState {
+  const { held, from } = state;
+  if (held === null) return { ...state, from: null };
+  let cords = state.cords;
+  if (from && !cords.some((c) => c[from.row] === from.index) && cords[held]?.[from.row] === null) {
+    cords = cords.map((c, i) => (i === held ? { ...c, [from.row]: from.index } : c));
+  }
+  return { ...state, cords, held: null, from: null };
+}
 
 /** Station each cord must link, after backups. `null` = cord must stay unplugged. */
 export function expectedLinks(state: Pick<PatchState, "barred">, ctx: ModuleCtx<PatchRules>): Array<Link | null> {
@@ -143,20 +156,22 @@ export const patchLogic: ModuleLogic<PatchRules, PatchState, PatchAction> = {
         // taking the held cord again puts it back on its hook, unplugged.
         if (state.held === action.cord) {
           const cords = state.cords.map((c, i) => (i === action.cord ? { o: null, d: null } : c));
-          return { state: { ...state, cords, held: null }, result: "ok" };
+          return { state: { ...state, cords, held: null, from: null }, result: "ok" };
         }
-        return { state: { ...state, held: action.cord }, result: "ok" };
+        return { state: { ...putDown(state), held: action.cord }, result: "ok" };
       }
       case "release":
-        return { state: { ...state, held: null }, result: "ok" };
+        return { state: putDown(state), result: "ok" };
       case "jack": {
         const key = action.row;
-        const occupant = state.cords.findIndex((c) => c[key] === action.index);
-        if (occupant >= 0) {
+        const occupied = (s: PatchState) => s.cords.findIndex((c) => c[key] === action.index);
+        if (occupied(state) >= 0) {
           // Clicking a plugged plug pulls it out and keeps it in hand (the cord's other end stays
-          // where it is). A cord already in hand goes back to its place: its plugged end stays.
-          const cords = state.cords.map((c, i) => (i === occupant ? { ...c, [key]: null } : c));
-          return { state: { ...state, cords, held: occupant }, result: "ok" };
+          // where it is). A plug already in hand goes back to the jack it came from.
+          const s = putDown(state);
+          const occupant = occupied(s);
+          const cords = s.cords.map((c, i) => (i === occupant ? { ...c, [key]: null } : c));
+          return { state: { ...s, cords, held: occupant, from: { row: key, index: action.index } }, result: "ok" };
         }
         if (state.held === null) return { state, result: "ok" };
         const held = state.held;
@@ -166,11 +181,14 @@ export const patchLogic: ModuleLogic<PatchRules, PatchState, PatchAction> = {
         const cords = state.cords.map((c, i) => (i === held ? next : c));
         // The plug in hand goes into the jack and the hand is empty again: the other plug waits on
         // the hook until the player takes it.
-        return { state: { ...state, cords, held: null }, result: "ok" };
+        return { state: { ...state, cords, held: null, from: null }, result: "ok" };
       }
       case "establish":
-        if (isCorrect(state, ctx)) return { state: { ...state, held: null, solved: true }, result: "solved" };
-        return { state: { ...state, held: null }, result: "strike" };
+      {
+        const s = putDown(state);
+        if (isCorrect(s, ctx)) return { state: { ...s, solved: true }, result: "solved" };
+        return { state: s, result: "strike" };
+      }
     }
   },
 

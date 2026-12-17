@@ -339,7 +339,12 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
         if (c.o !== null) ends.push(jackPos("o", c.o));
         if (c.d !== null) ends.push(jackPos("d", c.d));
         const take = onPart(active, () => onAction({ type: "take", cord: n }));
-        const unplugAt = (row: "o" | "d", idx: number) => onPart(active, () => onAction({ type: "jack", row, index: idx }));
+        // A plug pulled out stays where it is, in the hand, until the pointer moves (no detour by the hook).
+        const unplugAt = (row: "o" | "d", idx: number) =>
+          onPart(active, () => {
+            setHand(jackPos(row, idx));
+            onAction({ type: "jack", row, index: idx });
+          });
         const inHand = held && !!hand;
         const handPos: V3 = inHand && hand ? hand : parkPos(n);
         const hook = parkPos(n);

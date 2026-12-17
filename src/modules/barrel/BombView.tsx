@@ -8,7 +8,7 @@ import { RCyl, Screw, Worn } from "../../three/wear";
 import { ease, frameStep, hoverProps, onPart, type BombViewProps } from "../view";
 import { CHAMBERS, ROMAN, type BarrelAction, type BarrelState, type Detonator } from "./logic";
 
-const CENTER: [number, number] = [-0.012, 0];
+const CENTER: [number, number] = [-0.012, 0.022];
 const BARREL_R = 0.066;
 const BARREL_DEPTH = 0.022;
 const RING = 0.04;
@@ -166,7 +166,7 @@ const Z0 = BARREL_DEPTH;
 function Falling({ d, from, slot }: { d: Detonator; from: [number, number]; slot: number }) {
   const g = useRef<THREE.Group>(null);
   const t = useRef(0);
-  const rest: [number, number, number] = [-0.06 + slot * 0.022, TRAY_Y + 0.004, 0.012];
+  const rest: [number, number, number] = [CENTER[0] - 0.055 + slot * 0.022, TRAY_Y + 0.004, 0.012];
   useFrame((_, dt) => {
     t.current += frameStep(dt);
     const k = t.current;
@@ -348,7 +348,7 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
       {([-1, 1] as const).map((dir) => (
         <group
           key={dir}
-          position={[CENTER[0] + dir * 0.09, CENTER[1] - 0.07, 0]}
+          position={[CENTER[0] + dir * BARREL_R, CENTER[1] - BARREL_R - 0.02, 0]}
           onClick={onPart(active, () => onAction({ type: "turn", dir: dir === 1 ? -1 : 1 }))}
           {...hoverProps(active)}
         >
@@ -368,7 +368,7 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
       ))}
 
       {/* Tray for extracted detonators */}
-      <group position={[-0.03, TRAY_Y, 0]}>
+      <group position={[CENTER[0], TRAY_Y, 0]}>
         <mesh position={[0, -0.006, 0.012]}>
           <boxGeometry args={[0.16, 0.003, 0.024]} />
           <Worn kind="metal" color="#3b3d3f" seed="tray" />
@@ -385,7 +385,7 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
         return fresh.current.has(i) ? (
           <Falling key={i} d={d} from={[LOUPE[0], LOUPE[1]]} slot={slot} />
         ) : (
-          <group key={i} position={[-0.06 + slot * 0.022, TRAY_Y + 0.004, 0.012]} rotation={[Math.PI / 2, 0.8, 0]}>
+          <group key={i} position={[CENTER[0] - 0.055 + slot * 0.022, TRAY_Y + 0.004, 0.012]} rotation={[Math.PI / 2, 0.8, 0]}>
             <DetonatorMesh d={d} />
           </group>
         );
