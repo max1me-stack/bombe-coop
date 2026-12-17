@@ -25,8 +25,8 @@ const LAMP: [number, number, number] = [0, 0.92, 0];
  */
 function slabTexture() {
   const S = 1024;
-  const COLS = 2;
-  const ROWS = 4;
+  const COLS = 4;
+  const ROWS = 8;
   const sw = S / COLS;
   const sh = S / ROWS;
   const rng = new Rng("bunker-slabs");
@@ -52,15 +52,60 @@ function slabTexture() {
         ctx.fillStyle = "rgba(255,255,255,0.07)";
         ctx.fillRect(x + 4, y + 4, sw - 4, 2);
         ctx.fillRect(x + 4, y + 4, 2, sh - 4);
-        // Chipped corner
-        if (rng.next() < 0.35) {
-          const cx = x + (rng.next() < 0.5 ? 4 : sw);
-          const cy = y + (rng.next() < 0.5 ? 4 : sh);
-          ctx.fillStyle = "rgba(20,18,15,0.55)";
+        // Imperfections on some slabs only
+        const chip = (cx: number, cy: number, size: number) => {
+          ctx.fillStyle = "rgba(14,12,10,0.8)";
           ctx.beginPath();
           ctx.moveTo(cx, cy);
-          for (let k = 0; k < 6; k++) ctx.lineTo(cx + (rng.next() - 0.5) * 26, cy + (rng.next() - 0.5) * 26);
+          for (let k = 0; k < 7; k++) ctx.lineTo(cx + (rng.next() - 0.5) * size, cy + (rng.next() - 0.5) * size);
           ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.06)";
+          ctx.fillRect(cx - size * 0.2, cy - size * 0.2, size * 0.25, 1.5);
+        };
+        if (rng.next() < 0.25) chip(x + (rng.next() < 0.5 ? 4 : sw), y + (rng.next() < 0.5 ? 4 : sh), 18);
+        if (rng.next() < 0.3) {
+          // Nicked edge: a few small bites along one side
+          const horizontal = rng.next() < 0.5;
+          const n = 1 + rng.int(0, 2);
+          for (let k = 0; k < n; k++) {
+            const along = 0.15 + rng.next() * 0.7;
+            if (horizontal) chip(x + sw * along, y + 5, 8 + rng.next() * 8);
+            else chip(x + 5, y + sh * along, 8 + rng.next() * 8);
+          }
+        }
+        if (rng.next() < 0.18) {
+          // Crack across the slab, from one edge, branching once
+          let cx = x + 6 + rng.next() * (sw - 12);
+          let cy = y + 5;
+          let a = Math.PI / 2 + (rng.next() - 0.5) * 0.8;
+          const pts: Array<[number, number]> = [[cx, cy]];
+          while (cy < y + sh - 4 && cx > x + 4 && cx < x + sw - 2) {
+            a += (rng.next() - 0.5) * 0.7;
+            a = Math.min(Math.PI * 0.85, Math.max(Math.PI * 0.15, a));
+            cx += Math.cos(a) * 4;
+            cy += Math.sin(a) * 4;
+            pts.push([cx, cy]);
+          }
+          ctx.strokeStyle = "rgba(6,5,4,0.85)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+          ctx.stroke();
+          const fork = pts[Math.floor(pts.length / 2)];
+          if (fork) {
+            let [fx, fy] = fork;
+            let fa = rng.next() < 0.5 ? 0.3 : Math.PI - 0.3;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(fx, fy);
+            for (let k = 0; k < 6 + rng.int(0, 6); k++) {
+              fa += (rng.next() - 0.5) * 0.8;
+              fx += Math.cos(fa) * 4;
+              fy += Math.sin(fa) * 4;
+              ctx.lineTo(fx, fy);
+            }
+            ctx.stroke();
+          }
         }
       }
     }
@@ -133,7 +178,7 @@ export const BUNKER_DARK = "#0f1112";
 function Floor() {
   const map = useMemo(() => {
     const t = slabTexture();
-    t.repeat.set(9, 9);
+    t.repeat.set(7, 7);
     return t;
   }, []);
   const veil = useMemo(veilTexture, []);
