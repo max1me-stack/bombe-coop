@@ -5,8 +5,9 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { Bomb, Slot } from "../core/types";
 import { Crate, slotKey } from "./Crate";
+import { Bunker } from "./Bunker";
 import { Explosion } from "./Explosion";
-import { CRATE, slotPlacement } from "./layout";
+import { slotPlacement } from "./layout";
 
 const HOME_POSITION: [number, number, number] = [0.75, 0.6, 1.45];
 const HOME_TARGET: [number, number, number] = [0, 0, 0];
@@ -52,15 +53,6 @@ function Environment() {
     };
   }, [gl, scene]);
   return null;
-}
-
-function Bench() {
-  return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -CRATE.h / 2, 0]} receiveShadow>
-      <planeGeometry args={[6, 6]} />
-      <meshStandardMaterial color="#2e241b" roughness={0.88} metalness={0.05} />
-    </mesh>
-  );
 }
 
 function CameraRig({ bomb, selected, viewToken, onLeave }: { bomb: Bomb; selected: string | null; viewToken: number; onLeave(): void }) {
@@ -197,20 +189,6 @@ export function BombScene(props: BombSceneProps) {
       <fog attach="fog" args={["#0f1112", 3, 9]} />
       <Environment />
       <ambientLight intensity={0.12} />
-      {/* Work lamp above the bench */}
-      <spotLight
-        position={[1.2, 2.4, 1.6]}
-        angle={0.55}
-        penumbra={0.6}
-        intensity={28}
-        color="#ffdcae"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0001}
-        shadow-normalBias={0.0015}
-        shadow-camera-near={1}
-        shadow-camera-far={5}
-      />
       {/* Cold fill from behind */}
       <directionalLight position={[-2, 1.2, -2]} intensity={0.6} color="#9fb4c8" />
       <Crate
@@ -227,7 +205,7 @@ export function BombScene(props: BombSceneProps) {
         onNeedyAction={props.onNeedyAction}
         locked={props.locked}
       />
-      <Bench />
+      <Bunker seed={props.bomb.game.code} durationS={props.bomb.game.difficulty.timeSeconds} />
       <Explosion active={!!props.exploded} />
       {props.onReady && <Warmup onReady={props.onReady} />}
       <CameraRig bomb={props.bomb} selected={props.selected} viewToken={viewToken} onLeave={leave} />

@@ -268,3 +268,25 @@ export function playBarInsert() {
   burst(a, t + 0.36, { freq: 2600, q: 5, dur: 0.03, gain: 0.4 });
   tone(a, t + 0.36, { freq: 520, to: 380, dur: 0.12, gain: 0.1, type: "triangle" });
 }
+
+/** Hanging lamp on a bad contact: mains hum and crackles for `len` seconds. */
+export function playLampBuzz(len: number) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + 0.01;
+  const o = a.createOscillator();
+  o.type = "sawtooth";
+  o.frequency.value = 100;
+  const f = a.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.value = 600;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.05, t + 0.05);
+  g.gain.setValueAtTime(0.05, t + len - 0.08);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(f).connect(g).connect(out(a, 1));
+  o.start(t);
+  o.stop(t + len + 0.02);
+  for (let k = 0; k < 6; k++) burst(a, t + (len * k) / 6 + 0.02 * (k % 2), { freq: 3000, q: 1, dur: 0.02, gain: 0.12, type: "highpass" });
+}
