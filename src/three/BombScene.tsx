@@ -186,7 +186,7 @@ export function BombScene(props: BombSceneProps) {
       }}
     >
       <color attach="background" args={["#0f1112"]} />
-      <fog attach="fog" args={["#0f1112", 2.2, 6.5]} />
+      <fog attach="fog" args={["#0f1112", 3, 9]} />
       <Environment />
       <ambientLight intensity={0.12} />
       {/* Cold fill from behind */}

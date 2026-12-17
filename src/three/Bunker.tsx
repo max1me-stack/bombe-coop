@@ -8,103 +8,76 @@ import { makeCanvasTexture } from "./textures";
 import { Worn } from "./wear";
 
 /**
- * The bunker around the crate, kept light on purpose: no walls, only a concrete floor that sinks
- * into the dark (the fog does the fading), a steel table and a hanging lamp. One procedural texture
- * pair for the floor, no extra shadow-casting light: the crate stays the brightest thing on screen.
+ * The bunker around the crate, kept light on purpose: no walls, only a round pool of concrete floor
+ * fading into the dark, a steel table and a hanging lamp. One small procedural texture for the floor, no extra shadow-casting light: the crate stays the brightest thing on screen.
  */
 
 const TABLE_TOP = -CRATE.h / 2;
 const FLOOR_Y = TABLE_TOP - 0.76;
 /** Key light (unchanged from before the bunker: it lights the modules' faces). */
 const KEY_POSITION: [number, number, number] = [1.2, 2.4, 1.6];
-/** Hanging lamp above the table, a little behind the crate so it never hides a module. */
-const LAMP: [number, number, number] = [-0.08, 0.92, -0.2];
+/** Hanging lamp right above the middle of the crate. */
+const LAMP: [number, number, number] = [0, 0.92, 0];
 
-/** Poured concrete floor: aggregate grain, trowel marks, cracks, oil stains, one expansion joint. */
-function floorTextures() {
-  const S = 1024;
-  const rng = new Rng("bunker-floor");
-  const height = document.createElement("canvas");
-  height.width = height.height = S;
-  const h = height.getContext("2d")!;
-  h.fillStyle = "#808080";
-  h.fillRect(0, 0, S, S);
-  // Aggregate: small pits and bumps
-  for (let i = 0; i < 26000; i++) {
-    const v = rng.next();
-    h.fillStyle = v < 0.5 ? `rgba(0,0,0,${0.08 + v * 0.3})` : `rgba(255,255,255,${(v - 0.5) * 0.25})`;
-    const r = 0.6 + rng.next() * 1.8;
-    h.beginPath();
-    h.arc(rng.next() * S, rng.next() * S, r, 0, Math.PI * 2);
-    h.fill();
-  }
-  // Trowel sweeps
-  for (let i = 0; i < 40; i++) {
-    h.strokeStyle = `rgba(255,255,255,${0.02 + rng.next() * 0.04})`;
-    h.lineWidth = 20 + rng.next() * 60;
-    h.beginPath();
-    const x = rng.next() * S;
-    const y = rng.next() * S;
-    h.arc(x, y, 120 + rng.next() * 200, rng.next() * 6, rng.next() * 6 + 1.2);
-    h.stroke();
-  }
-  // Cracks
-  for (let c = 0; c < 5; c++) {
-    let x = rng.next() * S;
-    let y = rng.next() * S;
-    let a = rng.next() * Math.PI * 2;
-    h.strokeStyle = "rgba(0,0,0,0.55)";
-    h.lineWidth = 1.4;
-    h.beginPath();
-    h.moveTo(x, y);
-    for (let k = 0; k < 40; k++) {
-      a += (rng.next() - 0.5) * 0.9;
-      x += Math.cos(a) * 7;
-      y += Math.sin(a) * 7;
-      h.lineTo(x, y);
+/** Poured concrete: grey grain, shuttering lines, damp stains. */
+function concreteTexture() {
+  const rng = new Rng("bunker-concrete");
+  const t = makeCanvasTexture(512, 512, (ctx) => {
+    ctx.fillStyle = "#5d5b55";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 5000; i++) {
+      const v = rng.next();
+      ctx.fillStyle = v < 0.5 ? `rgba(0,0,0,${v * 0.12})` : `rgba(255,255,255,${(v - 0.5) * 0.08})`;
+      ctx.fillRect(rng.next() * 512, rng.next() * 512, 1 + rng.next() * 3, 1 + rng.next() * 3);
     }
-    h.stroke();
-  }
-  // Expansion joint across the tile
-  h.fillStyle = "rgba(0,0,0,0.7)";
-  h.fillRect(0, S / 2 - 3, S, 6);
-
-  const map = makeCanvasTexture(S, S, (ctx) => {
-    ctx.fillStyle = "#6a675f";
-    ctx.fillRect(0, 0, S, S);
-    // Colour follows the relief, softened
-    ctx.globalAlpha = 0.55;
-    ctx.globalCompositeOperation = "overlay";
-    ctx.drawImage(height, 0, 0);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 1;
-    // Oil and damp stains
-    for (let i = 0; i < 18; i++) {
-      const x = rng.next() * S;
-      const y = rng.next() * S;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 40 + rng.next() * 150);
-      g.addColorStop(0, `rgba(25,22,18,${0.15 + rng.next() * 0.25})`);
-      g.addColorStop(1, "rgba(25,22,18,0)");
+    for (let y = 0; y < 512; y += 64) {
+      ctx.fillStyle = "rgba(0,0,0,0.18)";
+      ctx.fillRect(0, y + (rng.next() - 0.5) * 2, 512, 2);
+    }
+    for (let i = 0; i < 14; i++) {
+      const x = rng.next() * 512;
+      const y = rng.next() * 512;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 30 + rng.next() * 70);
+      g.addColorStop(0, `rgba(30,28,22,${0.12 + rng.next() * 0.15})`);
+      g.addColorStop(1, "rgba(30,28,22,0)");
       ctx.fillStyle = g;
-      ctx.fillRect(x - 200, y - 200, 400, 400);
+      ctx.fillRect(x - 100, y - 100, 200, 200);
     }
   });
-  const bump = new THREE.CanvasTexture(height);
-  for (const t of [map, bump]) {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(7, 7);
-    t.anisotropy = 8;
-  }
-  bump.colorSpace = THREE.NoColorSpace;
-  return { map, bump };
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
 }
 
+/** Circular fade: opaque under the crate, gone into the dark a few metres around it. */
+function haloTexture() {
+  const t = makeCanvasTexture(256, 256, (ctx) => {
+    const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, "#fff");
+    g.addColorStop(0.3, "#fff");
+    g.addColorStop(0.75, "#3a3a3a");
+    g.addColorStop(1, "#000");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  });
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
+const FLOOR_SIZE = 9;
+
 function Floor() {
-  const { map, bump } = useMemo(floorTextures, []);
+  const map = useMemo(() => {
+    const t = concreteTexture();
+    t.repeat.set(7, 7);
+    return t;
+  }, []);
+  const halo = useMemo(haloTexture, []);
   return (
+    // The halo is the floor's own alpha: a round pool of floor around the crate, whatever the
+    // camera angle (unlike the fog, which follows the camera).
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]} receiveShadow>
-      <planeGeometry args={[14, 14]} />
-      <meshStandardMaterial map={map} bumpMap={bump} bumpScale={1.2} roughness={0.92} metalness={0} />
+      <planeGeometry args={[FLOOR_SIZE, FLOOR_SIZE]} />
+      <meshStandardMaterial map={map} alphaMap={halo} transparent depthWrite={false} color="#6f6c64" roughness={0.9} />
     </mesh>
   );
 }
@@ -230,18 +203,18 @@ function Lamps({ seed, durationS }: { seed: string; durationS: number }) {
           <cylinderGeometry args={[0.018, 0.022, 0.05, 16]} />
           <meshStandardMaterial color="#1b1a18" roughness={0.45} />
         </mesh>
-        {/* Enamel shade: dark green outside, white inside, rolled rim */}
+        {/* Enamel shade: black outside, white inside, rolled rim */}
         <mesh position={[0, -0.02, 0]}>
           <cylinderGeometry args={[0.03, 0.15, 0.1, 32, 1, true]} />
-          <meshStandardMaterial color="#2c3a2a" roughness={0.35} metalness={0.15} side={THREE.FrontSide} />
+          <meshStandardMaterial color="#0e0e0e" roughness={0.4} metalness={0.2} side={THREE.FrontSide} />
         </mesh>
         <mesh position={[0, -0.02, 0]}>
-          <cylinderGeometry args={[0.029, 0.149, 0.1, 32, 1, true]} />
+          <cylinderGeometry args={[0.027, 0.143, 0.097, 32, 1, true]} />
           <meshStandardMaterial color="#e9e4d6" roughness={0.4} side={THREE.BackSide} emissive="#ffe2b0" emissiveIntensity={0.15} />
         </mesh>
         <mesh position={[0, -0.07, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.15, 0.004, 8, 40]} />
-          <meshStandardMaterial color="#2c3a2a" roughness={0.35} metalness={0.15} />
+          <meshStandardMaterial color="#0e0e0e" roughness={0.4} metalness={0.2} />
         </mesh>
         <mesh position={[0, -0.04, 0]}>
           <sphereGeometry args={[0.026, 16, 12]} />
