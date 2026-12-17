@@ -290,6 +290,14 @@ export function PatchBombView({ state, onAction, active }: BombViewProps<PatchSt
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
+      {/* Clicking the board anywhere but a jack or a plug puts the cord in hand down (just above
+          the panel, behind every part, so the parts get their clicks first). */}
+      {active && state.held !== null && (
+        <mesh position={[0, 0, 0.0006]} onClick={onPart(active, () => onAction({ type: "release" }))}>
+          <planeGeometry args={[0.27, 0.27]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
       {(["o", "d"] as const).map((row) => (
         <group key={row}>
           <mesh position={[0, row === "o" ? ROW_Y.o + 0.042 : ROW_Y.d - 0.042, 0.001]}>

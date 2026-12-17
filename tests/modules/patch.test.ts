@@ -77,12 +77,13 @@ describe("Tableau de brassage", () => {
     expect(s.cords[0]!.o).toBeNull();
   });
 
-  it("clicking a plugged jack pulls out that plug only", () => {
+  it("clicking a plugged jack pulls out that plug only, into the hand", () => {
     const c = all[6]!;
     let s = run(patchLogic, c.state, [{ type: "take", cord: 0 }, { type: "take", cord: 0 }], c.ctx).state;
     s = run(patchLogic, s, [{ type: "take", cord: 0 }, { type: "jack", row: "o", index: 2 }, { type: "take", cord: 0 }, { type: "jack", row: "d", index: 3 }], c.ctx).state;
     s = run(patchLogic, s, [{ type: "jack", row: "d", index: 3 }], c.ctx).state;
     expect(s.cords[0]).toEqual({ o: 2, d: null });
+    expect(s.held).toBe(0);
   });
 
   it("a jack holds only one cord, and 3 cords exist", () => {
@@ -90,6 +91,9 @@ describe("Tableau de brassage", () => {
     expect(c.state.cords).toHaveLength(CORD_COUNT);
     let s = run(patchLogic, c.state, [{ type: "take", cord: 0 }, { type: "take", cord: 0 }, { type: "take", cord: 1 }, { type: "take", cord: 1 }, { type: "take", cord: 2 }, { type: "take", cord: 2 }], c.ctx).state;
     s = run(patchLogic, s, [{ type: "take", cord: 0 }, { type: "jack", row: "o", index: 0 }, { type: "take", cord: 1 }, { type: "jack", row: "o", index: 0 }], c.ctx).state;
+    // The jack's plug comes into the hand; the cord that was in hand goes back to its place.
     expect(s.cords[1]!.o).toBeNull();
+    expect(s.cords[0]!.o).toBeNull();
+    expect(s.held).toBe(0);
   });
 });

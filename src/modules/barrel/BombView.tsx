@@ -8,7 +8,7 @@ import { RCyl, Screw, Worn } from "../../three/wear";
 import { ease, frameStep, hoverProps, onPart, type BombViewProps } from "../view";
 import { CHAMBERS, ROMAN, type BarrelAction, type BarrelState, type Detonator } from "./logic";
 
-const CENTER: [number, number] = [-0.012, -0.012];
+const CENTER: [number, number] = [-0.012, 0];
 const BARREL_R = 0.066;
 const BARREL_DEPTH = 0.022;
 const RING = 0.04;
@@ -19,7 +19,7 @@ const STEP = Math.PI / 3;
 const chamberAngle = (i: number) => Math.PI / 2 - i * STEP;
 const LOUPE: [number, number] = [CENTER[0], CENTER[1] + RING];
 const LEVER_X = 0.103;
-const TRAY_Y = -0.112;
+const TRAY_Y = -0.097;
 
 /** Barrel face: chamber mouths and engraved Roman numerals, turning with the barrel. */
 function faceTexture() {
@@ -348,7 +348,7 @@ export function BarrelBombView({ state, onAction, active }: BombViewProps<Barrel
       {([-1, 1] as const).map((dir) => (
         <group
           key={dir}
-          position={[CENTER[0] + dir * 0.09, CENTER[1] - 0.052, 0]}
+          position={[CENTER[0] + dir * 0.09, CENTER[1] - 0.07, 0]}
           onClick={onPart(active, () => onAction({ type: "turn", dir: dir === 1 ? -1 : 1 }))}
           {...hoverProps(active)}
         >

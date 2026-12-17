@@ -152,14 +152,13 @@ export const patchLogic: ModuleLogic<PatchRules, PatchState, PatchAction> = {
       case "jack": {
         const key = action.row;
         const occupant = state.cords.findIndex((c) => c[key] === action.index);
-        if (state.held === null) {
-          // Clicking a plugged jack with empty hands pulls out that plug only; the cord's other end
-          // stays where it is.
-          if (occupant < 0) return { state, result: "ok" };
+        if (occupant >= 0) {
+          // Clicking a plugged plug pulls it out and keeps it in hand (the cord's other end stays
+          // where it is). A cord already in hand goes back to its place: its plugged end stays.
           const cords = state.cords.map((c, i) => (i === occupant ? { ...c, [key]: null } : c));
-          return { state: { ...state, cords }, result: "ok" };
+          return { state: { ...state, cords, held: occupant }, result: "ok" };
         }
-        if (occupant >= 0) return { state, result: "ok" }; // jack already taken
+        if (state.held === null) return { state, result: "ok" };
         const held = state.held;
         const cord = state.cords[held];
         if (!cord || cord[key] !== null) return { state, result: "ok" }; // this end is already plugged

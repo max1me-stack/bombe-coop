@@ -14,7 +14,7 @@ import { useDefuserLink } from "../net/useDefuserLink";
 
 const END_DELAY_MS = 1200;
 /** After a loss, let the blast play out before the end screen. */
-const EXPLODED_DELAY_MS = EXPLOSION_S * 1000 + 600;
+const EXPLODED_DELAY_MS = EXPLOSION_S * 1000;
 
 export function DefuserBomb({ bomb, onEnd, onQuit, reported = false }: { bomb: Bomb; onEnd(state: GameState): void; onQuit(): void; reported?: boolean }) {
   const onEndRef = useRef(onEnd);
@@ -199,9 +199,8 @@ export function DefuserBomb({ bomb, onEnd, onQuit, reported = false }: { bomb: B
         <span>Mise sous tension…</span>
       </div>
       {flash > 0 && <div key={flash} className="strike-flash" aria-hidden />}
-      {game.status !== "running" && !reported && (
-        <div className={`end-banner ${game.status}`}>{game.status === "defused" ? "✓ DÉSAMORCÉE" : "✕ EXPLOSION"}</div>
-      )}
+      {/* On an explosion the blast itself says it all: straight on to the report afterwards. */}
+      {game.status === "defused" && !reported && <div className="end-banner defused">✓ DÉSAMORCÉE</div>}
       <header className="hud">
         <span className="hud-code">
           Partie <strong>{bomb.game.code}</strong> · {bomb.game.difficulty.label} · {game.solved.size}/{game.modulesTotal} ✓
