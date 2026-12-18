@@ -198,31 +198,46 @@ function Floor() {
   );
 }
 
-/** Brushed stainless steel: fine streaks along one direction, a few faint smudges (colour and roughness). */
+/** Stainless steel: smooth, with a few fine scratches of every size, shape and direction. */
 function brushedSteel() {
   const rng = new Rng("table-steel");
-  const W = 512;
-  const H = 512;
-  const draw = (ctx: CanvasRenderingContext2D, base: number, spread: number) => {
+  const W = 1024;
+  const H = 1024;
+  const draw = (ctx: CanvasRenderingContext2D, base: number, mark: string) => {
     ctx.fillStyle = `rgb(${base},${base},${base})`;
     ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 2600; i++) {
-      const v = base + (rng.next() - 0.5) * spread;
-      ctx.fillStyle = `rgba(${v},${v},${v},${0.25 + rng.next() * 0.4})`;
-      ctx.fillRect(rng.next() * W - 60, rng.next() * H, 60 + rng.next() * 300, 1);
-    }
-    for (let i = 0; i < 6; i++) {
+    // Very faint large-scale unevenness
+    for (let i = 0; i < 10; i++) {
       const x = rng.next() * W;
       const y = rng.next() * H;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 40 + rng.next() * 70);
-      g.addColorStop(0, `rgba(${base + spread},${base + spread},${base + spread},0.12)`);
-      g.addColorStop(1, "rgba(0,0,0,0)");
+      const g = ctx.createRadialGradient(x, y, 0, x, y, 80 + rng.next() * 160);
+      g.addColorStop(0, `rgba(${mark},0.05)`);
+      g.addColorStop(1, `rgba(${mark},0)`);
       ctx.fillStyle = g;
-      ctx.fillRect(x - 120, y - 120, 240, 240);
+      ctx.fillRect(x - 250, y - 250, 500, 500);
+    }
+    // Scratches: straight, curved or hooked, short to long, any angle
+    for (let i = 0; i < 45; i++) {
+      let x = rng.next() * W;
+      let y = rng.next() * H;
+      let a = rng.next() * Math.PI * 2;
+      const steps = 3 + rng.int(0, 25);
+      const bend = (rng.next() - 0.5) * (rng.next() < 0.3 ? 0.5 : 0.08);
+      ctx.strokeStyle = `rgba(${mark},${0.2 + rng.next() * 0.35})`;
+      ctx.lineWidth = 0.5 + rng.next() * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let k = 0; k < steps; k++) {
+        a += bend + (rng.next() - 0.5) * 0.05;
+        x += Math.cos(a) * 6;
+        y += Math.sin(a) * 6;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
     }
   };
-  const map = makeCanvasTexture(W, H, (ctx) => draw(ctx, 175, 60));
-  const rough = makeCanvasTexture(W, H, (ctx) => draw(ctx, 95, 70));
+  const map = makeCanvasTexture(W, H, (ctx) => draw(ctx, 200, "255,255,255"));
+  const rough = makeCanvasTexture(W, H, (ctx) => draw(ctx, 60, "200,200,200"));
   rough.colorSpace = THREE.NoColorSpace;
   for (const tex of [map, rough]) {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -240,7 +255,7 @@ function Steel({ repeat = [1, 1] }: { repeat?: [number, number] }) {
     return { map, rough };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, repeat[0], repeat[1]]);
-  return <meshStandardMaterial color="#c9ccce" map={tex.map} roughnessMap={tex.rough} roughness={1} metalness={0.9} />;
+  return <meshStandardMaterial color="#5c6064" map={tex.map} roughnessMap={tex.rough} roughness={1} metalness={0.95} envMapIntensity={1.6} />;
 }
 
 /** Stainless steel table under the crate: pressed top with a folded lip, angle-iron frame, braced legs, feet. */
@@ -376,6 +391,20 @@ function Lamps({ seed, durationS }: { seed: string; durationS: number }) {
   const glow = useRef<THREE.PointLight>(null);
   const bulb = useRef<THREE.MeshStandardMaterial>(null);
   const inner = useRef<THREE.MeshBasicMaterial>(null);
+  const bulbGeometry = useMemo(() => {
+    const pts = [
+      [0.0098, -0.011],
+      [0.0102, -0.018],
+      [0.014, -0.026],
+      [0.021, -0.034],
+      [0.0255, -0.044],
+      [0.025, -0.053],
+      [0.019, -0.061],
+      [0.009, -0.0655],
+      [0, -0.0665],
+    ].map(([x, y]) => new THREE.Vector2(x, y));
+    return new THREE.LatheGeometry(pts, 24);
+  }, []);
   // White enamel inside the shade, lit by the bulb: bright near the socket, dimmer towards the rim,
   // so the bulb stands out against it instead of everything washing out to white.
   const innerGlow = useMemo(() => {
@@ -459,9 +488,20 @@ function Lamps({ seed, durationS }: { seed: string; durationS: number }) {
           <torusGeometry args={[0.15, 0.004, 8, 40]} />
           <meshStandardMaterial color="#0e0e0e" roughness={0.75} metalness={0.1} envMapIntensity={0.3} />
         </mesh>
-        <mesh position={[0, -0.04, 0]}>
-          <sphereGeometry args={[0.026, 16, 12]} />
-          <meshStandardMaterial ref={bulb} color="#fff4dc" emissive="#ffd9a0" emissiveIntensity={1.6} roughness={0.2} />
+        {/* Screw cap under the socket: threaded metal, black glass insulator at the tip */}
+        <mesh position={[0, 0.002, 0]}>
+          <cylinderGeometry args={[0.0105, 0.0105, 0.026, 20]} />
+          <meshStandardMaterial color="#a39a86" metalness={0.85} roughness={0.35} />
+        </mesh>
+        {[-0.006, 0, 0.006].map((dy) => (
+          <mesh key={dy} position={[0, 0.002 + dy, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.0105, 0.0016, 6, 20]} />
+            <meshStandardMaterial color="#a39a86" metalness={0.85} roughness={0.35} />
+          </mesh>
+        ))}
+        {/* Glass bulb: pear shape with a neck going into the cap */}
+        <mesh geometry={bulbGeometry}>
+          <meshStandardMaterial ref={bulb} color="#fff4dc" emissive="#ffd9a0" emissiveIntensity={1.6} roughness={0.2} side={THREE.DoubleSide} />
         </mesh>
         {/* Warm pool of light on the lid and the table, no shadow (cheap) */}
         <pointLight ref={glow} position={[0, -0.1, 0]} intensity={GLOW} distance={2.2} decay={2} color="#ffd29a" />
