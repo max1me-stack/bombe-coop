@@ -273,33 +273,21 @@ function Steel({ repeat = [1, 1] }: { repeat?: [number, number] }) {
   return <meshStandardMaterial color="#565a5c" map={tex.map} roughnessMap={tex.rough} bumpMap={tex.map} bumpScale={0.35} roughness={1} metalness={0.75} envMapIntensity={0.6} />;
 }
 
-/** Stainless steel table under the crate: pressed top with a folded lip, angle-iron frame, braced legs, feet. */
+/** Stainless steel table under the crate: top with softened edges resting on an angle-iron frame, braced legs, feet. */
 function Table() {
   const top = { w: 1.5, d: 0.95, t: 0.035 };
     const legH = TABLE_TOP - top.t - FLOOR_Y;
   const legX = top.w / 2 - 0.07;
   const legZ = top.d / 2 - 0.07;
-  const apronY = TABLE_TOP - top.t - 0.04;
+  // Apron right under the top: the top rests on it.
+  const apronY = TABLE_TOP - top.t - 0.03;
   const braceY = FLOOR_Y + 0.14;
   return (
     <group>
       {/* Rounded edges catch a line of light, so the outline of the top shows from every angle */}
-      <RoundedBox args={[top.w, top.t, top.d]} radius={0.008} smoothness={4} position={[0, TABLE_TOP - top.t / 2, 0]} receiveShadow castShadow>
+      <RoundedBox args={[top.w, top.t, top.d]} radius={0.004} smoothness={4} position={[0, TABLE_TOP - top.t / 2, 0]} receiveShadow castShadow>
         <Steel />
       </RoundedBox>
-      {/* Folded lip under the edge of the top */}
-      {[-1, 1].map((s) => (
-        <mesh key={`lz${s}`} position={[0, TABLE_TOP - top.t - 0.006, s * (top.d / 2 - 0.004)]} castShadow>
-          <boxGeometry args={[top.w, 0.012, 0.008]} />
-          <Steel />
-        </mesh>
-      ))}
-      {[-1, 1].map((s) => (
-        <mesh key={`lx${s}`} position={[s * (top.w / 2 - 0.004), TABLE_TOP - top.t - 0.006, 0]} castShadow>
-          <boxGeometry args={[0.008, 0.012, top.d]} />
-          <Steel />
-        </mesh>
-      ))}
       {/* Angle-iron apron under the top */}
       {[-1, 1].map((s) => (
         <mesh key={`az${s}`} position={[0, apronY, s * legZ]} castShadow>

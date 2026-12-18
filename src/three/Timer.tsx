@@ -44,15 +44,13 @@ function drawReadout(ctx: CanvasRenderingContext2D, time: string) {
 
 /** Stamped aluminium tag, riveted. */
 /**
- * Stamped brass-grey nameplate: letters struck into the metal (bump), a pressed rim round the edge,
- * two domed rivets through the plate itself.
+ * Plain engraved metal plate: letters cut into the metal (bump), nothing else.
  */
 function Tag({ text, position, size }: { text: string; position: [number, number, number]; size: [number, number] }) {
   const maps = useMemo(() => {
     const W = 512;
     const H = Math.round((W * size[1]) / size[0]);
-    const rim = Math.round(H * 0.12);
-    const textSize = H * 0.5;
+        const textSize = H * 0.5;
     const draw = (height: boolean) =>
       makeCanvasTexture(W, H, (ctx) => {
         const rng = new Rng(`tag:${text}`);
@@ -64,10 +62,6 @@ function Tag({ text, position, size }: { text: string; position: [number, number
             ctx.fillRect(rng.next() * W - 40, rng.next() * H, 40 + rng.next() * 120, 1);
           }
         }
-        // Pressed rim
-        ctx.strokeStyle = height ? "#b0b0b0" : "rgba(255,250,235,0.18)";
-        ctx.lineWidth = rim * 0.5;
-        ctx.strokeRect(rim, rim, W - rim * 2, H - rim * 2);
         // Struck letters: recessed, with dirt in the bottom of the strokes
         ctx.font = `bold ${textSize}px ${MONO_FONT}`;
         ctx.textAlign = "center";
@@ -99,12 +93,6 @@ function Tag({ text, position, size }: { text: string; position: [number, number
         <planeGeometry args={[size[0] - 0.0016, size[1] - 0.0016]} />
         <meshStandardMaterial map={maps.map} bumpMap={maps.bump} bumpScale={2} metalness={0.65} roughness={0.42} />
       </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (size[0] / 2 - 0.0032), 0, depth]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.55, 1]}>
-          <sphereGeometry args={[0.0014, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <Worn kind="metal" color="#8d887c" seed={`rivet${text}${s}`} />
-        </mesh>
-      ))}
     </group>
   );
 }
