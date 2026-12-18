@@ -251,7 +251,7 @@ function brushedSteel() {
     }
   };
   const map = makeCanvasTexture(W, H, (ctx) => draw(ctx, 200, "255,255,255"));
-  const rough = makeCanvasTexture(W, H, (ctx) => draw(ctx, 60, "200,200,200"));
+  const rough = makeCanvasTexture(W, H, (ctx) => draw(ctx, 140, "220,220,220"));
   rough.colorSpace = THREE.NoColorSpace;
   for (const tex of [map, rough]) {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -269,7 +269,7 @@ function Steel({ repeat = [1, 1] }: { repeat?: [number, number] }) {
     return { map, rough };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, repeat[0], repeat[1]]);
-  return <meshStandardMaterial color="#5c6064" map={tex.map} roughnessMap={tex.rough} roughness={1} metalness={0.95} envMapIntensity={1.6} />;
+  return <meshStandardMaterial color="#565a5c" map={tex.map} roughnessMap={tex.rough} roughness={1} metalness={0.75} envMapIntensity={0.6} />;
 }
 
 /** Stainless steel table under the crate: pressed top with a folded lip, angle-iron frame, braced legs, feet. */
