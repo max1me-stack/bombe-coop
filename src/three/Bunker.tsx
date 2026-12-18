@@ -206,6 +206,16 @@ function brushedSteel() {
   const draw = (ctx: CanvasRenderingContext2D, base: number, mark: string) => {
     ctx.fillStyle = `rgb(${base},${base},${base})`;
     ctx.fillRect(0, 0, W, H);
+    // Aluminium grain: fine short streaks along the length and a micro speckle, low contrast
+    for (let i = 0; i < 14000; i++) {
+      const v = rng.next();
+      ctx.fillStyle = v < 0.5 ? `rgba(0,0,0,${0.04 + v * 0.08})` : `rgba(${mark},${0.03 + (v - 0.5) * 0.1})`;
+      ctx.fillRect(rng.next() * W, rng.next() * H, 6 + rng.next() * 40, 1);
+    }
+    for (let i = 0; i < 20000; i++) {
+      ctx.fillStyle = rng.next() < 0.5 ? "rgba(0,0,0,0.08)" : `rgba(${mark},0.06)`;
+      ctx.fillRect(rng.next() * W, rng.next() * H, 1, 1);
+    }
     // Very faint large-scale unevenness
     for (let i = 0; i < 10; i++) {
       const x = rng.next() * W;
@@ -218,14 +228,15 @@ function brushedSteel() {
     }
     // Scratches: straight, curved or hooked, short to long, any angle; spread over a grid of cells
     // so they never pile up, and kept off the edges so the tile has no seam.
-    const cells = 5;
+    const cells = 7;
     for (let i = 0; i < cells * cells; i++) {
-      if (rng.next() < 0.35) continue;
+      if (rng.next() < 0.4) continue;
       let x = ((i % cells) + 0.2 + rng.next() * 0.6) * (W / cells);
       let y = (Math.floor(i / cells) + 0.2 + rng.next() * 0.6) * (H / cells);
       let a = rng.next() * Math.PI * 2;
-      const steps = 3 + rng.int(0, 16);
-      const bend = (rng.next() - 0.5) * (rng.next() < 0.3 ? 0.5 : 0.08);
+      const steps = 3 + rng.int(0, 14);
+      // Mostly straight, a gentle curve now and then
+      const bend = (rng.next() - 0.5) * (rng.next() < 0.3 ? 0.06 : 0.015);
       ctx.strokeStyle = `rgba(${mark},${0.2 + rng.next() * 0.35})`;
       ctx.lineWidth = 0.5 + rng.next() * 0.9;
       ctx.beginPath();
