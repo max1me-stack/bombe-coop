@@ -1,4 +1,5 @@
 import { useMemo, useRef } from "react";
+import { RoundedBox } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Rng } from "../core/rng";
@@ -269,7 +270,7 @@ function Steel({ repeat = [1, 1] }: { repeat?: [number, number] }) {
     return { map, rough };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, repeat[0], repeat[1]]);
-  return <meshStandardMaterial color="#565a5c" map={tex.map} roughnessMap={tex.rough} roughness={1} metalness={0.75} envMapIntensity={0.6} />;
+  return <meshStandardMaterial color="#565a5c" map={tex.map} roughnessMap={tex.rough} bumpMap={tex.map} bumpScale={0.35} roughness={1} metalness={0.75} envMapIntensity={0.6} />;
 }
 
 /** Stainless steel table under the crate: pressed top with a folded lip, angle-iron frame, braced legs, feet. */
@@ -282,10 +283,10 @@ function Table() {
   const braceY = FLOOR_Y + 0.14;
   return (
     <group>
-      <mesh position={[0, TABLE_TOP - top.t / 2, 0]} receiveShadow castShadow>
-        <boxGeometry args={[top.w, top.t, top.d]} />
+      {/* Rounded edges catch a line of light, so the outline of the top shows from every angle */}
+      <RoundedBox args={[top.w, top.t, top.d]} radius={0.008} smoothness={4} position={[0, TABLE_TOP - top.t / 2, 0]} receiveShadow castShadow>
         <Steel />
-      </mesh>
+      </RoundedBox>
       {/* Folded lip under the edge of the top */}
       {[-1, 1].map((s) => (
         <mesh key={`lz${s}`} position={[0, TABLE_TOP - top.t - 0.006, s * (top.d / 2 - 0.004)]} castShadow>

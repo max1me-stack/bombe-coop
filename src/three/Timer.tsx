@@ -2,7 +2,7 @@ import { RoundedBox } from "@react-three/drei";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { Rng } from "../core/rng";
-import { erode, makeCanvasTexture, MONO_FONT, stampText, STENCIL_FONT } from "./textures";
+import { erode, makeCanvasTexture, MONO_FONT, STENCIL_FONT } from "./textures";
 import { RCyl, Worn } from "./wear";
 import { roundedRect } from "./Drums";
 
@@ -43,40 +43,65 @@ function drawReadout(ctx: CanvasRenderingContext2D, time: string) {
 }
 
 /** Stamped aluminium tag, riveted. */
+/**
+ * Stamped brass-grey nameplate: letters struck into the metal (bump), a pressed rim round the edge,
+ * two domed rivets through the plate itself.
+ */
 function Tag({ text, position, size }: { text: string; position: [number, number, number]; size: [number, number] }) {
-  const tex = useMemo(
-    () =>
-      makeCanvasTexture(256, Math.round((256 * size[1]) / size[0]), (ctx) => {
-        const h = ctx.canvas.height;
-        ctx.fillStyle = "#a7a396";
-        ctx.fillRect(0, 0, 256, h);
+  const maps = useMemo(() => {
+    const W = 512;
+    const H = Math.round((W * size[1]) / size[0]);
+    const rim = Math.round(H * 0.12);
+    const textSize = H * 0.5;
+    const draw = (height: boolean) =>
+      makeCanvasTexture(W, H, (ctx) => {
         const rng = new Rng(`tag:${text}`);
-        for (let i = 0; i < 400; i++) {
-          ctx.fillStyle = `rgba(${rng.next() > 0.5 ? "255,255,255" : "0,0,0"},${rng.next() * 0.08})`;
-          ctx.fillRect(0, rng.next() * h, 256, 1);
+        ctx.fillStyle = height ? "#808080" : "#9d998b";
+        ctx.fillRect(0, 0, W, H);
+        if (!height) {
+          for (let i = 0; i < 500; i++) {
+            ctx.fillStyle = `rgba(${rng.next() > 0.5 ? "255,255,255" : "0,0,0"},${rng.next() * 0.07})`;
+            ctx.fillRect(rng.next() * W - 40, rng.next() * H, 40 + rng.next() * 120, 1);
+          }
         }
-        stampText(ctx, text, 128, h / 2 + 2, h * 0.6);
-        // Grime in the corners and around the rivets.
-        const g = ctx.createRadialGradient(128, h / 2, h * 0.4, 128, h / 2, 140);
-        g.addColorStop(0, "rgba(40,35,25,0)");
-        g.addColorStop(1, "rgba(40,35,25,0.4)");
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 256, h);
-      }),
-    [text, size],
-  );
+        // Pressed rim
+        ctx.strokeStyle = height ? "#b0b0b0" : "rgba(255,250,235,0.18)";
+        ctx.lineWidth = rim * 0.5;
+        ctx.strokeRect(rim, rim, W - rim * 2, H - rim * 2);
+        // Struck letters: recessed, with dirt in the bottom of the strokes
+        ctx.font = `bold ${textSize}px ${MONO_FONT}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        const m = ctx.measureText(text);
+        const y = H / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+        ctx.fillStyle = height ? "#3a3a3a" : "rgba(28,25,19,0.92)";
+        ctx.fillText(text, W / 2, y);
+        if (!height) {
+          const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.55);
+          g.addColorStop(0, "rgba(40,35,25,0)");
+          g.addColorStop(1, "rgba(40,35,25,0.35)");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+        }
+      });
+    const map = draw(false);
+    const bump = draw(true);
+    bump.colorSpace = THREE.NoColorSpace;
+    return { map, bump };
+  }, [text, size]);
+  const depth = 0.0022;
   return (
     <group position={position}>
-      <RoundedBox args={[size[0], size[1], 0.0012]} radius={0.0005} smoothness={2} position={[0, 0, 0.0006]}>
-        <Worn kind="brushed" color="#a7a396" seed={`tag${text}`} />
+      <RoundedBox args={[size[0], size[1], depth]} radius={0.0008} smoothness={3} position={[0, 0, depth / 2]}>
+        <meshStandardMaterial color="#8f8b7e" metalness={0.7} roughness={0.45} />
       </RoundedBox>
-      <mesh position={[0, 0, 0.00125]}>
-        <planeGeometry args={[size[0] * 0.82, size[1] * 0.92]} />
-        <meshStandardMaterial map={tex} metalness={0.6} roughness={0.45} />
+      <mesh position={[0, 0, depth + 0.00005]}>
+        <planeGeometry args={[size[0] - 0.0016, size[1] - 0.0016]} />
+        <meshStandardMaterial map={maps.map} bumpMap={maps.bump} bumpScale={2} metalness={0.65} roughness={0.42} />
       </mesh>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (size[0] / 2 - 0.0025), 0, 0.0012]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.5, 1]}>
-          <sphereGeometry args={[0.0012, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <mesh key={s} position={[s * (size[0] / 2 - 0.0032), 0, depth]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.55, 1]}>
+          <sphereGeometry args={[0.0014, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
           <Worn kind="metal" color="#8d887c" seed={`rivet${text}${s}`} />
         </mesh>
       ))}
@@ -174,8 +199,10 @@ function legendTexture() {
     ctx.fillStyle = "rgba(222,216,196,0.85)";
     ctx.font = `bold 54px ${STENCIL_FONT}`;
     ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("MINUTERIE  MOD. 7-D", 256, 33, 460);
+    // Centre on the letters' real ink box, not on the font's em box (stencil caps sit high in it).
+    ctx.textBaseline = "alphabetic";
+    const m = ctx.measureText("MINUTERIE  MOD. 7-D");
+    ctx.fillText("MINUTERIE  MOD. 7-D", 256, 32 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, 460);
     erode(ctx, 512, 64, new Rng("timer-legend"), 1.1);
   });
 }
@@ -238,7 +265,7 @@ export function Timer({ timeText, strikes, maxStrikes }: { timeText: string; str
         <meshStandardMaterial map={legend} transparent roughness={0.85} />
       </mesh>
       {/* Strike row */}
-      <Tag text="ERREURS" position={[-0.075, LAMP_Y, 0.0101]} size={[0.05, 0.016]} />
+      <Tag text="ERREURS" position={[-0.075, LAMP_Y, 0.0101]} size={[0.056, 0.018]} />
       {Array.from({ length: maxStrikes }, (_, i) => (
         <StrikeLamp key={i} x={lampStart + i * lampGap} lit={i < strikes} />
       ))}
