@@ -216,12 +216,15 @@ function brushedSteel() {
       ctx.fillStyle = g;
       ctx.fillRect(x - 250, y - 250, 500, 500);
     }
-    // Scratches: straight, curved or hooked, short to long, any angle
-    for (let i = 0; i < 45; i++) {
-      let x = rng.next() * W;
-      let y = rng.next() * H;
+    // Scratches: straight, curved or hooked, short to long, any angle; spread over a grid of cells
+    // so they never pile up, and kept off the edges so the tile has no seam.
+    const cells = 5;
+    for (let i = 0; i < cells * cells; i++) {
+      if (rng.next() < 0.35) continue;
+      let x = ((i % cells) + 0.2 + rng.next() * 0.6) * (W / cells);
+      let y = (Math.floor(i / cells) + 0.2 + rng.next() * 0.6) * (H / cells);
       let a = rng.next() * Math.PI * 2;
-      const steps = 3 + rng.int(0, 25);
+      const steps = 3 + rng.int(0, 16);
       const bend = (rng.next() - 0.5) * (rng.next() < 0.3 ? 0.5 : 0.08);
       ctx.strokeStyle = `rgba(${mark},${0.2 + rng.next() * 0.35})`;
       ctx.lineWidth = 0.5 + rng.next() * 0.9;
@@ -270,7 +273,7 @@ function Table() {
     <group>
       <mesh position={[0, TABLE_TOP - top.t / 2, 0]} receiveShadow castShadow>
         <boxGeometry args={[top.w, top.t, top.d]} />
-        <Steel repeat={[2, 1.3]} />
+        <Steel />
       </mesh>
       {/* Folded lip under the edge of the top */}
       {[-1, 1].map((s) => (

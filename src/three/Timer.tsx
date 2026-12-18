@@ -175,7 +175,7 @@ function legendTexture() {
     ctx.font = `bold 54px ${STENCIL_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("MINUTERIE  MOD. 7-D", 256, 35, 500);
+    ctx.fillText("MINUTERIE  MOD. 7-D", 256, 33, 460);
     erode(ctx, 512, 64, new Rng("timer-legend"), 1.1);
   });
 }
@@ -218,12 +218,13 @@ export function Timer({ timeText, strikes, maxStrikes }: { timeText: string; str
       </mesh>
       {/* Inside of the box: matt black, faint glow of the tubes (no light: it would leak onto the panel outside) */}
       <mesh position={[0, y, 0.0106]}>
-        <planeGeometry args={[w - t * 2, h - t * 2]} />
-        <meshStandardMaterial color="#0d0c0b" roughness={0.95} emissive="#ff8a2a" emissiveIntensity={0.05} />
+        {/* As large as the whole housing, so no panel texture shows round the window's bevel */}
+        <planeGeometry args={[w - 0.002, h - 0.002]} />
+        <meshBasicMaterial color="#0b0908" />
       </mesh>
       {/* Readout set 1 cm back inside the box */}
       <mesh position={[0, y, 0.02]}>
-        <planeGeometry args={[w - t * 2 - 0.012, h - t * 2 - 0.012]} />
+        <planeGeometry args={[iw + 0.003, ih + 0.003]} />
         <meshBasicMaterial map={readout.tex} toneMapped={false} />
       </mesh>
       {/* Smoked glass window */}
